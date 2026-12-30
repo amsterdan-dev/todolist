@@ -1,0 +1,159 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/bricolage-grotesque';
+@import '@fontsource-variable/plus-jakarta-sans';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --font-display: 'Bricolage Grotesque Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, sans-serif;
+
+  --color-background: var(--bg);
+  --color-foreground: var(--fg);
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-fg);
+  --color-border: var(--border);
+  --color-ring: var(--ring);
+
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-fg);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-fg);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-fg);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-fg);
+
+  --color-priority-low-bg: var(--priority-low-bg);
+  --color-priority-low-fg: var(--priority-low-fg);
+  --color-priority-medium-bg: var(--priority-medium-bg);
+  --color-priority-medium-fg: var(--priority-medium-fg);
+  --color-priority-high-bg: var(--priority-high-bg);
+  --color-priority-high-fg: var(--priority-high-fg);
+
+  --color-status-pending-bg: var(--status-pending-bg);
+  --color-status-pending-fg: var(--status-pending-fg);
+  --color-status-done-bg: var(--status-done-bg);
+  --color-status-done-fg: var(--status-done-fg);
+
+  --color-due-overdue-bg: var(--due-overdue-bg);
+  --color-due-overdue-fg: var(--due-overdue-fg);
+  --color-due-today-bg: var(--due-today-bg);
+  --color-due-today-fg: var(--due-today-fg);
+  --color-due-upcoming-bg: var(--due-upcoming-bg);
+  --color-due-upcoming-fg: var(--due-upcoming-fg);
+}
+
+:root {
+  --bg: #fffcf5;
+  --fg: #181326;
+  --surface: #ffffff;
+  --surface-raised: #fff7e8;
+  --muted: #f4efe2;
+  --muted-fg: #544b68;
+  --border: #e5dcc8;
+  --ring: #ff4757;
+
+  --primary: #ff4757;
+  --primary-fg: #ffffff;
+  --secondary: #2563eb;
+  --secondary-fg: #ffffff;
+  --accent: #ffcf33;
+  --accent-fg: #181326;
+  --destructive: #d92638;
+  --destructive-fg: #ffffff;
+
+  --priority-low-bg: #dff7ee;
+  --priority-low-fg: #0b6647;
+  --priority-medium-bg: #fef0c7;
+  --priority-medium-fg: #8c4a00;
+  --priority-high-bg: #ffe0e6;
+  --priority-high-fg: #a6112b;
+
+  --status-pending-bg: #e4ecff;
+  --status-pending-fg: #1d4ed8;
+  --status-done-bg: #dcfce7;
+  --status-done-fg: #146c37;
+
+  --due-overdue-bg: #fee2e2;
+  --due-overdue-fg: #991b1b;
+  --due-today-bg: #ffedd5;
+  --due-today-fg: #9a3412;
+  --due-upcoming-bg: #ede9fe;
+  --due-upcoming-fg: #5b21b6;
+}
+
+.dark {
+  --bg: #110d1b;
+  --fg: #faf6ff;
+  --surface: #1b152a;
+  --surface-raised: #241c38;
+  --muted: #292040;
+  --muted-fg: #bfb4d6;
+  --border: #3a2f57;
+  --ring: #ff6b78;
+
+  --primary: #ff5c6c;
+  --primary-fg: #160910;
+  --secondary: #60a5fa;
+  --secondary-fg: #0a1428;
+  --accent: #ffd84d;
+  --accent-fg: #181326;
+  --destructive: #ff5768;
+  --destructive-fg: #1c0508;
+
+  --priority-low-bg: #0f3a2e;
+  --priority-low-fg: #6ee7b7;
+  --priority-medium-bg: #452908;
+  --priority-medium-fg: #fcd34d;
+  --priority-high-bg: #4c1121;
+  --priority-high-fg: #fda4af;
+
+  --status-pending-bg: #172554;
+  --status-pending-fg: #93c5fd;
+  --status-done-bg: #103824;
+  --status-done-fg: #86efac;
+
+  --due-overdue-bg: #4c1118;
+  --due-overdue-fg: #fca5a5;
+  --due-today-bg: #4a210c;
+  --due-today-fg: #fdba74;
+  --due-upcoming-bg: #2e1857;
+  --due-upcoming-fg: #c4b5fd;
+}
+
+@layer base {
+  html {
+    background-color: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    scroll-behavior: smooth;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+  }
+
+  ::selection {
+    background-color: var(--accent);
+    color: var(--accent-fg);
+  }
+
+  input,
+  textarea {
+    caret-color: var(--primary);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
