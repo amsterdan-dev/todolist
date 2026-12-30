@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM node:24-slim AS base
+FROM node:26-slim AS base
 ENV PNPM_HOME=/pnpm
 ENV PATH="${PNPM_HOME}:${PATH}"
 RUN npm install -g pnpm@10.34.10
@@ -21,7 +21,7 @@ RUN pnpm --filter @todolist/contracts build && \
     pnpm --filter @todolist/api build && \
     pnpm --filter @todolist/api --prod deploy --legacy /prod/api
 
-FROM node:24-slim AS runner
+FROM node:26-slim AS runner
 ENV NODE_ENV=production
 ENV APP_ENV=production
 ENV HOST=::

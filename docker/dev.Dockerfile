@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM node:24-slim
+FROM node:26-slim
 
 ARG UID=1000
 ARG GID=1000
