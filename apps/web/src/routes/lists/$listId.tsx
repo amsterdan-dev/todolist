@@ -1,22 +1,42 @@
-import { createFileRoute, Link } from '@tanstack/react-router';
-import { ArrowLeft } from 'lucide-react';
+import { TASK_PRIORITIES, TASK_STATUSES } from '@todolist/contracts';
+import { createFileRoute, useNavigate } from '@tanstack/react-router';
+import { z } from 'zod';
 
-import { TasksPanel } from '../../features/tasks/index';
-import { buttonVariants } from '../../shared/components/ui/button';
+import { TasksWorkspace } from '../../features/tasks/index';
+
+const tasksSearchSchema = z.object({
+  status: z.enum(TASK_STATUSES).optional(),
+  priority: z.enum(TASK_PRIORITIES).optional(),
+});
 
 export const Route = createFileRoute('/lists/$listId')({
+  validateSearch: tasksSearchSchema,
   component: ListDetailRoute,
 });
 
 function ListDetailRoute() {
   const { listId } = Route.useParams();
+  const search = Route.useSearch();
+  const navigate = useNavigate();
+
   return (
-    <div className="space-y-6">
-      <Link to="/lists" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
-        <ArrowLeft className="size-4" />
-        <span>Voltar às listas</span>
-      </Link>
-      <TasksPanel listId={listId} />
-    </div>
+    <TasksWorkspace
+      listId={listId}
+      filters={search}
+      onFiltersChange={(next) => {
+        void navigate({
+          to: '/lists/$listId',
+          params: { listId },
+          search: next,
+          replace: true,
+        });
+      }}
+      onBack={() => {
+        void navigate({ to: '/lists' });
+      }}
+      onSelectList={(nextListId) => {
+        void navigate({ to: '/lists/$listId', params: { listId: nextListId } });
+      }}
+    />
   );
 }
