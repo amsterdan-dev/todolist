@@ -6,9 +6,9 @@ Este documento é o **ponto oficial de retomada** entre sessões de trabalho (hu
 
 ## Resumo Rápido para Retomada
 
-- **Fase atual:** Etapa 4 — Frontend Completo, Direção Visual *CSS Awards*, Demo, SVGs 2D e Redact (`apps/web`) (próxima; **Etapa 3 / Backend 100% concluído!**).
-- **Última entrega concluída:** **Subetapa `3.3`** — OAuth, Segurança, Observabilidade e Seed (2026-12-30).
-- **Próxima subetapa:** **`4.1` — Base Visual *CSS Awards*, shadcn Base UI e 15 SVGs 2D**.
+- **Fase atual:** Etapa 4 — Frontend Completo, Direção Visual *CSS Awards*, Demo, SVGs 2D e Redact (`apps/web`) (em andamento).
+- **Última entrega concluída:** **Subetapa `4.1`** — Base Visual *CSS Awards*, shadcn Base UI e 15 SVGs 2D (2026-12-30).
+- **Próxima subetapa:** **`4.2` — Auth com `Tabs`, Tela de Listas e Transição Fullscreen do SVG**.
 - **Bloqueios ou pendências:** Nenhum.
 - **Onde conferir escopo e DoD da próxima subetapa:** [08 — UI, Testes e CI/CD](./08-ui-testes-e-ci-cd.md), [ADR-027](./05-adrs/ADR-027-design-e-padroes-codigo-frontend.md) e [ADR-028](./05-adrs/ADR-028-direcao-visual-home-demo-ilustracoes-svg.md).
 
@@ -36,7 +36,7 @@ Este documento é o **ponto oficial de retomada** entre sessões de trabalho (hu
 | **3.1** | Etapa 3 — Backend | Domínio completo (VOs seletivos, `ListIllustration`), casos de uso, Object Calisthenics e cobertura `95%/90%` | Concluída | 2026-12-30 | #5 / `aula-03-01` |
 | **3.2** | Etapa 3 — Backend | Repositórios Drizzle, `DrizzleListOwnershipChecker`, `Reorder` com advisory lock, Contract Tests (`postgres-test`) e teste de `error-codes.md` | Concluída | 2026-12-30 | #6 / `aula-03-02` |
 | **3.3** | Etapa 3 — Backend | OAuth Google/GitHub, rate limit, Pino com redação, `/health` + `/health/ready`, Graceful Shutdown, Scalar `/docs`, `db:seed` e `dependency-cruiser` | Concluída | 2026-12-30 | #7 / `aula-03-03` |
-| **4.1** | Etapa 4 — Frontend | Base visual *CSS Awards*, tema anti-FOUC, shadcn Base UI (`≤ 150` linhas), toast nativo, `WorkspaceDataSource` e **15 SVGs 2D** animados no hover | Pendente | — | — |
+| **4.1** | Etapa 4 — Frontend | Base visual *CSS Awards*, tema anti-FOUC, shadcn Base UI (`≤ 150` linhas), toast nativo, `WorkspaceDataSource` e **15 SVGs 2D** animados no hover | Concluída | 2026-12-30 | #8 / `aula-04-01` |
 | **4.2** | Etapa 4 — Frontend | `/sign-in` e `/sign-up` com `Tabs` ilustrados, `/lists` com cards coloridos, seletor de 15 SVGs + 6 cores e transição expandindo SVG na tela | Pendente | — | — |
 | **4.3** | Etapa 4 — Frontend | `/lists/$listId`, tarefas escaneáveis por cor semântica, filtros na URL, `Motion Reorder` (drag + teclado + `aria-live`), `AlertDialog` e `error-messages.ts` | Pendente | — | — |
 | **4.4** | Etapa 4 — Frontend | Home `/` em 3 partes (Header **"Entrar"** + Hero, Demo `localStorage` TTL 7d/limites, Footer), `GET /api/health`, `ENABLE_REDACT`, selo `staging`, testes e validação no build Nitro | Pendente | — | — |
@@ -153,6 +153,19 @@ Este documento é o **ponto oficial de retomada** entre sessões de trabalho (hu
 - **Decisões / Ajustes:**
   - Nenhum desvio de escopo; backend (`apps/api`) 100% concluído e endurecido para produção.
 - **Próximo passo exato:** Executar **Subetapa 4.1** — instalar Tailwind CSS v4, `@base-ui/react`, `motion`, `lucide-react`, `class-variance-authority`, `clsx`, `tailwind-merge`, criar tema híbrido anti-FOUC + paleta vibrante *CSS Awards*, componentes base shadcn Base UI (`≤ 150` linhas/arquivo), toast nativo `@base-ui/react/toast`, `WorkspaceDataSource` e as **15 ilustrações 2D SVG autorais** (`shared/illustrations/`, `≤ 150` linhas cada) com animação no hover.
+
+### Subetapa 4.1 — Base Visual *CSS Awards*, shadcn Base UI e 15 SVGs 2D (`Concluída` em 2026-12-30)
+- **Entregues:**
+  - Dependências frontend instaladas via Docker (`tailwindcss@4.3.5`, `@tailwindcss/vite@4.3.5`, `@base-ui/react@1.10.0`, `motion@15.0.4`, `lucide-react@1.97.0`, `class-variance-authority@0.7.1`, `clsx@2.1.1`, `tailwind-merge@3.7.3`, `@fontsource-variable/bricolage-grotesque`, `@fontsource-variable/plus-jakarta-sans`).
+  - Design system e tema anti-FOUC (`shared/styles/app.css`, `shared/lib/theme.ts`, `shared/components/layout/theme-toggle.tsx`, `shared/components/layout/brand-logo.tsx`, `__root.tsx` com `<ScriptOnce>`, `suppressHydrationWarning`, `<MotionConfig reducedMotion="user">` e `<AppToastProvider>`).
+  - Primitivos shadcn/Base UI sem Radix (`shared/components/ui/`: `button`, `input`, `textarea`, `badge`, `field`, `tabs`, `dialog`, `alert-dialog`, `sheet`, `toast` nativo `@base-ui/react/toast` — todos `≤ 150` linhas/arquivo).
+  - `WorkspaceDataSource` + `orpcWorkspaceSource` (`shared/lib/workspace-data-source.tsx`, `orpc-workspace-source.ts`), paleta AA de 6 cores (`list-palette.ts`), catálogo pt-BR tipado como `Record<ApiErrorCode, string>` (`error-messages.ts`) e as **15 ilustrações 2D SVG autorais** animadas no hover (`shared/illustrations/`).
+- **Validações:**
+  - `./dev check` (0 erros e 0 warnings em todo o monorepo, incluindo limites `≤ 150` linhas/arquivo em `ui/` e `illustrations/`).
+  - `./dev verify`: `10/10` tarefas verdes (`depcruise` com `no-radix-ui` 0 violações, testes `shared-foundation.spec.ts` validando todos os 15 SVGs, 6 cores e catálogo de erros, builds `contracts`, `api` e Nitro v3 `web` verdes).
+- **Decisões / Ajustes:**
+  - Nenhum desvio de escopo; toda a base visual está pronta para ser reutilizada tanto nas rotas autenticadas quanto na Demo `localStorage`.
+- **Próximo passo exato:** Executar **Subetapa 4.2** — construir `/sign-in` e `/sign-up` com `Tabs` ilustrados e OAuth dinâmico, a tela principal `/lists` com cards coloridos + seletor de 15 SVGs e 6 cores + `AlertDialog` + reordenação, e a transição animada expandindo o SVG da lista na tela (`ListCoverTransition`).
 
 <!-- Modelo para novas entradas (copiar ao concluir cada subetapa):
 ### Subetapa X.Y — Título (`Concluída` em YYYY-MM-DD)
