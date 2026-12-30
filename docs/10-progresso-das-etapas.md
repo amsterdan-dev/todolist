@@ -6,11 +6,11 @@ Este documento é o **ponto oficial de retomada** entre sessões de trabalho (hu
 
 ## Resumo Rápido para Retomada
 
-- **Fase atual:** Etapa 3 — Backend Completo, Hardening e Confiabilidade (`apps/api`) (próxima; **Ciclo 1 concluído!**).
-- **Última entrega concluída:** **Subetapa `2.2`** — Auth Básica, Proxy e 1ª Fatia Vertical E2E (2026-12-30).
-- **Próxima subetapa:** **`3.1` — Domínio, Value Objects e Casos de Uso**.
+- **Fase atual:** Etapa 3 — Backend Completo, Hardening e Confiabilidade (`apps/api`) (em andamento).
+- **Última entrega concluída:** **Subetapa `3.1`** — Domínio, Value Objects e Casos de Uso (2026-12-30).
+- **Próxima subetapa:** **`3.2` — Repositórios Drizzle, Reorder Concorrente e Contract Tests**.
 - **Bloqueios ou pendências:** Nenhum.
-- **Onde conferir escopo e DoD da próxima subetapa:** [02 — Domínio e Dados](./02-dominio-e-dados.md), [ADR-026](./05-adrs/ADR-026-design-e-padroes-codigo-backend.md) e [07 — Status, Roadmap e DoD](./07-decisoes-pendentes-e-proximos-passos.md).
+- **Onde conferir escopo e DoD da próxima subetapa:** [08 — UI, Testes e CI/CD](./08-ui-testes-e-ci-cd.md), [ADR-021](./05-adrs/ADR-021-contratos-repositorio-catalogo-erros-e-cobertura-seletiva.md) e [07 — Status, Roadmap e DoD](./07-decisoes-pendentes-e-proximos-passos.md).
 
 ---
 
@@ -33,7 +33,7 @@ Este documento é o **ponto oficial de retomada** entre sessões de trabalho (hu
 | **1.2** | Etapa 1 — Fundação | Scaffolds mínimos (`api`, `web`, `contracts`) e Gate de PoC (`vp`, cobertura, `tsdown`, `nitro`, Zed, `turbo prune`, Stryker) | Concluída | 2026-12-30 | #2 / `aula-01-02` |
 | **2.1** | Etapa 2 — Fatia E2E | `packages/contracts` (12 procedures + Zod v4 + `illustration`), schema Drizzle, migrations e `migrate.ts` | Concluída | 2026-12-30 | #3 / `aula-02-01` |
 | **2.2** | Etapa 2 — Fatia E2E | `apps/api/src/main/`, Better Auth e-mail/senha, Proxy Same-Origin e 1ª fatia E2E (`/`, `/sign-in`, `/sign-up`, `/lists`) | Concluída | 2026-12-30 | #4 / `aula-02-02` |
-| **3.1** | Etapa 3 — Backend | Domínio completo (VOs seletivos, `ListIllustration`), casos de uso, Object Calisthenics e cobertura `95%/90%` | Pendente | — | — |
+| **3.1** | Etapa 3 — Backend | Domínio completo (VOs seletivos, `ListIllustration`), casos de uso, Object Calisthenics e cobertura `95%/90%` | Concluída | 2026-12-30 | #5 / `aula-03-01` |
 | **3.2** | Etapa 3 — Backend | Repositórios Drizzle, `DrizzleListOwnershipChecker`, `Reorder` com advisory lock, Contract Tests (`postgres-test`) e teste de `error-codes.md` | Pendente | — | — |
 | **3.3** | Etapa 3 — Backend | OAuth Google/GitHub, rate limit, Pino com redação, `/health` + `/health/ready`, Graceful Shutdown, Scalar `/docs`, `db:seed` e `dependency-cruiser` | Pendente | — | — |
 | **4.1** | Etapa 4 — Frontend | Base visual *CSS Awards*, tema anti-FOUC, shadcn Base UI (`≤ 150` linhas), toast nativo, `WorkspaceDataSource` e **15 SVGs 2D** animados no hover | Pendente | — | — |
@@ -114,6 +114,18 @@ Este documento é o **ponto oficial de retomada** entre sessões de trabalho (hu
   - `ListNotFoundError` (`LIST_NOT_FOUND`) posicionado em `shared/domain/errors/` para uso compartilhado por `lists` e `tasks` sem violar `no-cross-feature-imports` nem duplicar código de erro.
   - Descoberto em teste real que o Nitro v3 bloqueia IPs da rede bridge Docker no dev server por padrão; resolvido com `devServer.accessControl.trustedIPs` restrito a sub-redes privadas RFC1918/ULA.
 - **Próximo passo exato:** Executar **Subetapa 3.1** — implementar todos os Value Objects seletivos (`UserId`, `Position`, `ListTitle`, `TaskTitle`, `TaskDescription`), entidades completas `List` e `Task` (`create`, `reconstitute`, `toSnapshot()`, `complete()`/`reopen()` idempotentes, `dueDate` civil, `ListIllustration`), todos os 15 erros de domínio, Test Data Builders (`*.builder.ts`) e testes unitários atingindo `>= 95%/90%` em `domain/` e `app/usecases/`.
+
+### Subetapa 3.1 — Domínio, Value Objects e Casos de Uso (`Concluída` em 2026-12-30)
+- **Entregues:**
+  - Todos os **6 Value Objects seletivos** (`UniqueId` UUIDv7 nativo, `UserId`, `Position`, `ListTitle`, `TaskTitle`, `TaskDescription`).
+  - Todos os **15 erros de domínio** 1:1 com `docs/error-codes.md` (`InvalidIdError`, `InvalidUserIdError`, `InvalidPositionError`, `ListNotFoundError`, `InvalidListTitleError`, `InvalidListColorError`, `InvalidListIllustrationError`, `InvalidListReorderError`, `InvalidTaskTitleError`, `InvalidTaskDescriptionError`, `InvalidTaskPriorityError`, `InvalidTaskStatusError`, `InvalidTaskDueDateError`, `TaskNotFoundError`, `InvalidTaskReorderError`).
+  - Entidades ricas `List` (com `color`, `illustration` nas 15 opções SVG, `rename`, `changeColor`, `changeIllustration`, `updatePosition`, `reconstitute`, `toSnapshot`) e `Task` (com `complete`/`reopen` idempotentes, `toggleStatus`, `updateDetails`, data civil `YYYY-MM-DD`, consistência `status`/`completedAt`).
+  - Todos os **11 casos de uso** validando entidades, VOs, ownership e limites de reordenação (`200`/`500`) + Test Data Builders (`ListBuilder`, `TaskBuilder`) e suítes unitárias completas.
+- **Validações:**
+  - `./dev verify`: `10/10` tarefas verdes (`vp check` 118 arquivos / 0 erros e 0 warnings sob Object Calisthenics estrito `15`/`100`, `depcruise` 0 violações, cobertura `100%` linhas/funções/statements e `>97%` branches em `domain/` e `app/usecases/`).
+- **Decisões / Ajustes:**
+  - Em `apps/api/.dependency-cruiser.cjs`, liberado o uso de `__tests__/*.builder.ts` apenas em arquivos de teste (`*.spec.ts`, `*.int-spec.ts`, `*.contract.ts`) dentro de `domain/` e `app/`, mantendo produção 100% isolada.
+- **Próximo passo exato:** Executar **Subetapa 3.2** — criar *Repository Contract Tests* (`lists-repository.contract.ts` com `seedTask` e `tasks-repository.contract.ts`) executando no fake *in-memory* e em `postgres-test`, teste de concorrência real no `Reorder` sob `pg_advisory_xact_lock`, e teste automatizado de sincronia 1:1 das Seções 1–3 de `docs/error-codes.md` (15 erros de domínio).
 
 <!-- Modelo para novas entradas (copiar ao concluir cada subetapa):
 ### Subetapa X.Y — Título (`Concluída` em YYYY-MM-DD)

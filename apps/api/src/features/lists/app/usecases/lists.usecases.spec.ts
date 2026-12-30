@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 
 import { ListNotFoundError } from '../../../../shared/domain/errors/list-not-found.error';
+import { UniqueId } from '../../../../shared/domain/value-objects/unique-id.vo';
 import { InvalidListReorderError } from '../../domain/errors/invalid-list-reorder.error';
 import type { ListRecord, ListSummaryDto } from '../dtos/list.dto';
 import type {
@@ -112,6 +113,12 @@ describe('Lists UseCases', () => {
     expect(updated.title).toBe('Personal');
     expect(updated.illustration).toBe('botanical');
 
+    const partialUpdate = await updateList.execute({
+      userId: 'user-1',
+      listId: first.id,
+    });
+    expect(partialUpdate.title).toBe('Personal');
+
     await reorderLists.execute({ userId: 'user-1', orderedListIds: [second.id, first.id] });
     const summaries = await listUserLists.execute('user-1');
     expect(summaries.map((item) => item.id)).toEqual([second.id, first.id]);
@@ -128,6 +135,7 @@ describe('Lists UseCases', () => {
     const deleteList = new DeleteListUseCase(repo);
 
     const created = await createList.execute({ userId: 'user-1', title: 'Only' });
+    const otherId = UniqueId.create().toString();
 
     await expect(
       updateList.execute({ userId: 'user-2', listId: created.id, title: 'Hijack' }),
@@ -135,11 +143,14 @@ describe('Lists UseCases', () => {
     await expect(deleteList.execute({ userId: 'user-2', listId: created.id })).rejects.toThrow(
       ListNotFoundError,
     );
+    await expect(reorderLists.execute({ userId: 'user-1', orderedListIds: [] })).rejects.toThrow(
+      InvalidListReorderError,
+    );
     await expect(
       reorderLists.execute({ userId: 'user-1', orderedListIds: [created.id, created.id] }),
     ).rejects.toThrow(InvalidListReorderError);
     await expect(
-      reorderLists.execute({ userId: 'user-1', orderedListIds: ['missing-id'] }),
+      reorderLists.execute({ userId: 'user-1', orderedListIds: [otherId] }),
     ).rejects.toThrow(InvalidListReorderError);
   });
 });

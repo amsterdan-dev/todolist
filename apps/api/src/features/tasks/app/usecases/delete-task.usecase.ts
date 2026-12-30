@@ -1,3 +1,5 @@
+import { UniqueId } from '../../../../shared/domain/value-objects/unique-id.vo';
+import { UserId } from '../../../../shared/domain/value-objects/user-id.vo';
 import { TaskNotFoundError } from '../../domain/errors/task-not-found.error';
 import type { DeleteTaskCommand } from '../dtos/task.dto';
 import type { TasksRepository } from '../interfaces/tasks-repository.interface';
@@ -10,9 +12,11 @@ export class DeleteTaskUseCase {
   }
 
   async execute(input: DeleteTaskCommand): Promise<void> {
-    const deleted = await this.repository.deleteForUser(input.taskId, input.userId);
+    const ownerId = UserId.fromString(input.userId).toString();
+    const taskId = UniqueId.fromString(input.taskId).toString();
+    const deleted = await this.repository.deleteForUser(taskId, ownerId);
     if (!deleted) {
-      throw new TaskNotFoundError(input.taskId);
+      throw new TaskNotFoundError(taskId);
     }
   }
 }

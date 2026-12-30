@@ -1,4 +1,4 @@
-import { UniqueId } from '../../../../shared/domain/value-objects/unique-id.vo';
+import { List } from '../../domain/entities/list.entity';
 import type { CreateListCommand, ListRecord } from '../dtos/list.dto';
 import type { ListsRepository } from '../interfaces/lists-repository.interface';
 
@@ -10,13 +10,7 @@ export class CreateListUseCase {
   }
 
   async execute(input: CreateListCommand): Promise<ListRecord> {
-    const id = UniqueId.create().toString();
-    return this.repository.createAtEnd({
-      id,
-      userId: input.userId,
-      title: input.title.trim(),
-      color: input.color ?? 'slate',
-      illustration: input.illustration ?? 'sunburst',
-    });
+    const snapshot = List.create(input).toSnapshot();
+    return this.repository.createAtEnd(snapshot);
   }
 }
