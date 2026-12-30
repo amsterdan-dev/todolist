@@ -6,11 +6,11 @@ Este documento é o **ponto oficial de retomada** entre sessões de trabalho (hu
 
 ## Resumo Rápido para Retomada
 
-- **Fase atual:** Etapa 2 — Contratos oRPC, Banco (Drizzle) e 1ª Fatia Vertical E2E (próxima).
-- **Última entrega concluída:** **Subetapa `1.2`** — Scaffolds Mínimos e Gate de PoC (2026-12-30).
-- **Próxima subetapa:** **`2.1` — Contratos oRPC e Banco (Drizzle + Migrations)**.
-- **Bloqueios ou pendências:** Nenhum. Todos os 5 itens do Gate de PoC passaram (incluindo **Stryker GO** com `vite-plus` + TypeScript 7.1 nativo).
-- **Onde conferir escopo e DoD da próxima subetapa:** [02 — Domínio e Dados](./02-dominio-e-dados.md), [03 — Arquitetura e Stack](./03-arquitetura-e-stack.md) e [07 — Status, Roadmap e DoD](./07-decisoes-pendentes-e-proximos-passos.md).
+- **Fase atual:** Etapa 2 — Contratos oRPC, Banco (Drizzle) e 1ª Fatia Vertical E2E (em andamento).
+- **Última entrega concluída:** **Subetapa `2.1`** — Contratos oRPC e Banco (Drizzle + Migrations) (2026-12-30).
+- **Próxima subetapa:** **`2.2` — Auth Básica, Proxy e 1ª Fatia Vertical E2E**.
+- **Bloqueios ou pendências:** Nenhum.
+- **Onde conferir escopo e DoD da próxima subetapa:** [03 — Arquitetura e Stack](./03-arquitetura-e-stack.md), [ADR-015](./05-adrs/ADR-015-autenticacao-better-auth-e-proxy-same-origin.md) e [07 — Status, Roadmap e DoD](./07-decisoes-pendentes-e-proximos-passos.md).
 
 ---
 
@@ -31,7 +31,7 @@ Este documento é o **ponto oficial de retomada** entre sessões de trabalho (hu
 | --- | --- | --- | --- | --- | --- |
 | **1.1** | Etapa 1 — Fundação | Docker (`compose.yaml`, `compose.test.yaml`, `dev.Dockerfile`), `./dev`/`dev.ps1`, `.devcontainer/`, pnpm, Turborepo, Vite+ e `.env.example` | Concluída | 2026-12-30 | #1 / `aula-01-01` |
 | **1.2** | Etapa 1 — Fundação | Scaffolds mínimos (`api`, `web`, `contracts`) e Gate de PoC (`vp`, cobertura, `tsdown`, `nitro`, Zed, `turbo prune`, Stryker) | Concluída | 2026-12-30 | #2 / `aula-01-02` |
-| **2.1** | Etapa 2 — Fatia E2E | `packages/contracts` (12 procedures + Zod v4 + `illustration`), schema Drizzle, migrations e `migrate.ts` | Pendente | — | — |
+| **2.1** | Etapa 2 — Fatia E2E | `packages/contracts` (12 procedures + Zod v4 + `illustration`), schema Drizzle, migrations e `migrate.ts` | Concluída | 2026-12-30 | #3 / `aula-02-01` |
 | **2.2** | Etapa 2 — Fatia E2E | `apps/api/src/main/`, Better Auth e-mail/senha, Proxy Same-Origin e 1ª fatia E2E (`/`, `/sign-in`, `/sign-up`, `/lists`) | Pendente | — | — |
 | **3.1** | Etapa 3 — Backend | Domínio completo (VOs seletivos, `ListIllustration`), casos de uso, Object Calisthenics e cobertura `95%/90%` | Pendente | — | — |
 | **3.2** | Etapa 3 — Backend | Repositórios Drizzle, `DrizzleListOwnershipChecker`, `Reorder` com advisory lock, Contract Tests (`postgres-test`) e teste de `error-codes.md` | Pendente | — | — |
@@ -87,6 +87,20 @@ Este documento é o **ponto oficial de retomada** entre sessões de trabalho (hu
   - No `.dependency-cruiser.cjs` do `web`, excluído da regra `no-circular` apenas o arquivo gerado `src/routeTree.gen.ts` (que referencia `router.tsx` por tipagem do TanStack Router).
   - Stryker confirmado oficialmente na v1 com `plugins` explícitos em `apps/api/stryker.config.mjs`.
 - **Próximo passo exato:** Executar **Subetapa 2.1** — implementar os 12 contratos oRPC v1 + `VALIDATION_FAILED` + `ApiErrorCode` + Zod v4 (`lists.illustration`) em `packages/contracts`, mais schema Drizzle (Better Auth + `lists` + `tasks`), migrations SQL e `src/shared/infra/db/migrate.ts` real validado em banco limpo.
+
+### Subetapa 2.1 — Contratos oRPC e Banco (Drizzle + Migrations) (`Concluída` em 2026-12-30)
+- **Entregues:**
+  - `packages/contracts`: `@orpc/contract@1.17.4` + `zod@4.6.7`, catálogo completo das **12 procedures** (`auth.getEnabledProviders`, `lists.{list,create,update,reorder,delete}`, `tasks.{listByList,create,update,toggleStatus,reorder,delete}`), `VALIDATION_FAILED: { status: 400 }`, todos os 15 códigos de erro de domínio e 6 de infra (`ApiErrorCode` / `DomainErrorCode`), validação de data civil `YYYY-MM-DD`, limites de reordenação (`200` listas / `500` tarefas), 6 cores e **15 ilustrações SVG 2D (`LIST_ILLUSTRATIONS`)**.
+  - `apps/api`: `drizzle-orm@0.45.4`, `drizzle-kit@0.31.11`, `pg@8.23.1`, `@orpc/server@1.17.4`, `better-auth@1.7.32`, schemas `auth.schema.ts` (Better Auth `user`/`session`/`account`/`verification` com `id` `text`), `lists.schema.ts` (`id` `uuid`, `user_id` `text` FK cascade, `illustration`, `CHECK (position >= 0)`, índice `(user_id, position)`), `tasks.schema.ts` (`due_date` `date`, `CHECK (position >= 0)`, índices `(list_id, position)` e `(list_id, status)`), `db/client.ts` (`createDatabase` sem singleton global), `db/migrate.ts` (`drizzle-orm/node-postgres/migrator`) e migration inicial `migrations/0000_ancient_typhoid_mary.sql`.
+  - Domínio alinhado ao catálogo: renomeado `InvalidUniqueIdError` → `InvalidIdError` (`INVALID_ID`) conforme `docs/error-codes.md`.
+- **Validações:**
+  - `./dev db:generate` gerou migration SQL com todas as 6 tabelas, 4 FKs `ON DELETE cascade`, 2 `CHECK` constraints e 6 índices.
+  - `node apps/api/dist/db/migrate.js` rodou 2x seguidas em banco limpo `postgres-test` (`tmpfs`), confirmando criação das 6 tabelas, constraints e idempotência.
+  - `./dev verify`: `10/10` tarefas verdes (`//#check` 37 arquivos 0 erros/0 warnings, `depcruise` 0 violações, testes `contracts`/`api`/`web` 100% verdes).
+- **Decisões / Ajustes:**
+  - `drizzle.config.ts` lista os 3 arquivos `*.schema.ts` diretamente em array (sem barrel file `index.ts` interno em `apps/api`, seguindo ADR-026).
+  - `tsdown.config.ts` mantém `pg` externo (`neverBundle`) junto com `pino`.
+- **Próximo passo exato:** Executar **Subetapa 2.2** — configurar `apps/api/src/main/` (validação de env Zod v4, Better Auth e-mail/senha, plugins Fastify encapsulados `/rpc/*` e `/api/auth/*` com `getSetCookie()`, handlers iniciais de listas/tarefas) + `apps/web` (Proxy Same-Origin endurecido, cliente oRPC + TanStack Query e 1ª fatia E2E navegável de `/`, `/sign-in`, `/sign-up` e `/lists`).
 
 <!-- Modelo para novas entradas (copiar ao concluir cada subetapa):
 ### Subetapa X.Y — Título (`Concluída` em YYYY-MM-DD)
