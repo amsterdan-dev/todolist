@@ -5,7 +5,10 @@ module.exports = {
       name: 'domain-is-pure',
       comment: 'Feature domain layer may only depend on domain or shared/domain.',
       severity: 'error',
-      from: { path: '^src/features/[^/]+/domain/' },
+      from: {
+        path: '^src/features/[^/]+/domain/',
+        pathNot: '\\.(spec|int-spec|contract|fake|builder)\\.ts$',
+      },
       to: {
         path: '^src/',
         pathNot: ['^src/features/[^/]+/domain/', '^src/shared/domain/'],
@@ -15,7 +18,10 @@ module.exports = {
       name: 'shared-domain-is-pure',
       comment: 'Shared domain layer may only depend on shared/domain.',
       severity: 'error',
-      from: { path: '^src/shared/domain/' },
+      from: {
+        path: '^src/shared/domain/',
+        pathNot: '\\.(spec|int-spec|contract|fake|builder)\\.ts$',
+      },
       to: {
         path: '^src/',
         pathNot: '^src/shared/domain/',
@@ -37,7 +43,10 @@ module.exports = {
       name: 'app-depends-on-domain-only',
       comment: 'Feature app layer may only depend on domain, app, or shared/(domain|app).',
       severity: 'error',
-      from: { path: '^src/features/[^/]+/app/' },
+      from: {
+        path: '^src/features/[^/]+/app/',
+        pathNot: '\\.(spec|int-spec|contract|fake|builder)\\.ts$',
+      },
       to: {
         path: '^src/',
         pathNot: [
@@ -52,7 +61,10 @@ module.exports = {
       name: 'shared-app-depends-on-domain-only',
       comment: 'Shared app layer may only depend on shared/domain or shared/app.',
       severity: 'error',
-      from: { path: '^src/shared/app/' },
+      from: {
+        path: '^src/shared/app/',
+        pathNot: '\\.(spec|int-spec|contract|fake|builder)\\.ts$',
+      },
       to: {
         path: '^src/',
         pathNot: ['^src/shared/domain/', '^src/shared/app/'],

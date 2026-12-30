@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vite-plus/test';
 
 import { ListNotFoundError } from '../../../../shared/domain/errors/list-not-found.error';
+import { UniqueId } from '../../../../shared/domain/value-objects/unique-id.vo';
 import { InvalidTaskReorderError } from '../../domain/errors/invalid-task-reorder.error';
+import { InvalidTaskStatusError } from '../../domain/errors/invalid-task-status.error';
 import { TaskNotFoundError } from '../../domain/errors/task-not-found.error';
 import type { TaskRecord, TaskStatusValue } from '../dtos/task.dto';
 import type { ListOwnershipChecker } from '../interfaces/list-ownership-checker.interface';
@@ -133,9 +135,10 @@ class InMemoryTasksRepository implements TasksRepository {
 }
 
 describe('Tasks UseCases', () => {
-  it('runs full task lifecycle with ownership checks', async () => {
+  it('runs full task lifecycle with ownership checks and filters', async () => {
+    const listId = UniqueId.create().toString();
     const checker = new FakeOwnershipChecker();
-    checker.allow('list-1', 'user-1');
+    checker.allow(listId, 'user-1');
     const repo = new InMemoryTasksRepository(checker);
 
     const createTask = new CreateTaskUseCase(repo, checker);
@@ -147,13 +150,13 @@ describe('Tasks UseCases', () => {
 
     const first = await createTask.execute({
       userId: 'user-1',
-      listId: 'list-1',
+      listId,
       title: '  Buy milk  ',
       description: '   ',
     });
     const second = await createTask.execute({
       userId: 'user-1',
-      listId: 'list-1',
+      listId,
       title: 'Ship app',
       description: '  Deploy to Railway  ',
       priority: 'high',
@@ -173,6 +176,9 @@ describe('Tasks UseCases', () => {
     });
     expect(updated.description).toBe('2L');
 
+    const noOpUpdate = await updateTask.execute({ userId: 'user-1', taskId: first.id });
+    expect(noOpUpdate.description).toBe('2L');
+
     const clearedDesc = await updateTask.execute({
       userId: 'user-1',
       taskId: first.id,
@@ -190,19 +196,26 @@ describe('Tasks UseCases', () => {
 
     await reorderTasks.execute({
       userId: 'user-1',
-      listId: 'list-1',
+      listId,
       orderedTaskIds: [second.id, first.id],
     });
-    const listed = await listTasks.execute({ userId: 'user-1', listId: 'list-1' });
+    const listed = await listTasks.execute({
+      userId: 'user-1',
+      listId,
+      status: 'pending',
+      priority: 'high',
+    });
     expect(listed.map((item) => item.id)).toEqual([second.id, first.id]);
 
     await deleteTask.execute({ userId: 'user-1', taskId: first.id });
-    expect(await listTasks.execute({ userId: 'user-1', listId: 'list-1' })).toHaveLength(1);
+    expect(await listTasks.execute({ userId: 'user-1', listId })).toHaveLength(1);
   });
 
-  it('rejects unauthorized access and invalid reorders with 404/400 domain errors', async () => {
+  it('rejects unauthorized access, invalid filter status and invalid reorders', async () => {
+    const listId = UniqueId.create().toString();
+    const otherTaskId = UniqueId.create().toString();
     const checker = new FakeOwnershipChecker();
-    checker.allow('list-1', 'user-1');
+    checker.allow(listId, 'user-1');
     const repo = new InMemoryTasksRepository(checker);
 
     const createTask = new CreateTaskUseCase(repo, checker);
@@ -213,16 +226,19 @@ describe('Tasks UseCases', () => {
     const deleteTask = new DeleteTaskUseCase(repo);
 
     await expect(
-      createTask.execute({ userId: 'user-2', listId: 'list-1', title: 'Blocked' }),
+      createTask.execute({ userId: 'user-2', listId, title: 'Blocked' }),
     ).rejects.toThrow(ListNotFoundError);
-    await expect(listTasks.execute({ userId: 'user-2', listId: 'list-1' })).rejects.toThrow(
+    await expect(listTasks.execute({ userId: 'user-2', listId })).rejects.toThrow(
       ListNotFoundError,
     );
     await expect(
-      reorderTasks.execute({ userId: 'user-2', listId: 'list-1', orderedTaskIds: [] }),
+      listTasks.execute({ userId: 'user-1', listId, status: 'bad' as never }),
+    ).rejects.toThrow(InvalidTaskStatusError);
+    await expect(
+      reorderTasks.execute({ userId: 'user-2', listId, orderedTaskIds: [] }),
     ).rejects.toThrow(ListNotFoundError);
 
-    const created = await createTask.execute({ userId: 'user-1', listId: 'list-1', title: 'One' });
+    const created = await createTask.execute({ userId: 'user-1', listId, title: 'One' });
 
     await expect(
       updateTask.execute({ userId: 'user-2', taskId: created.id, title: 'Nope' }),
@@ -241,18 +257,13 @@ describe('Tasks UseCases', () => {
     repo.forceNullStatusUpdate = false;
 
     await expect(
-      reorderTasks.execute({
-        userId: 'user-1',
-        listId: 'list-1',
-        orderedTaskIds: [created.id, created.id],
-      }),
+      reorderTasks.execute({ userId: 'user-1', listId, orderedTaskIds: [] }),
     ).rejects.toThrow(InvalidTaskReorderError);
     await expect(
-      reorderTasks.execute({
-        userId: 'user-1',
-        listId: 'list-1',
-        orderedTaskIds: ['other-id'],
-      }),
+      reorderTasks.execute({ userId: 'user-1', listId, orderedTaskIds: [created.id, created.id] }),
+    ).rejects.toThrow(InvalidTaskReorderError);
+    await expect(
+      reorderTasks.execute({ userId: 'user-1', listId, orderedTaskIds: [otherTaskId] }),
     ).rejects.toThrow(InvalidTaskReorderError);
   });
 });
