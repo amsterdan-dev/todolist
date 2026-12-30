@@ -1,0 +1,14 @@
+{
+  "name": "@todolist/contracts",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node -e \"process.stdout.write('@todolist/contracts build placeholder\\n')\"",
+    "test": "node -e \"process.stdout.write('@todolist/contracts test placeholder\\n')\"",
+    "arch": "node -e \"process.stdout.write('@todolist/contracts arch placeholder\\n')\""
+  },
+  "devDependencies": {
+    "@todolist/tsconfig": "workspace:*"
+  }
+}

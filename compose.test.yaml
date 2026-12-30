@@ -1,0 +1,46 @@
+services:
+  postgres-test:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: docker
+      POSTGRES_DB: todolist_test
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d todolist_test']
+      interval: 2s
+      timeout: 2s
+      retries: 15
+
+  cli-test:
+    image: todolist-ts-dev:local
+    build:
+      context: .
+      dockerfile: docker/dev.Dockerfile
+      args:
+        UID: ${UID:-1000}
+        GID: ${GID:-1000}
+    profiles: ['test']
+    working_dir: /workspace
+    volumes:
+      - .:/workspace
+      - root_node_modules:/workspace/node_modules
+      - api_node_modules:/workspace/apps/api/node_modules
+      - web_node_modules:/workspace/apps/web/node_modules
+      - contracts_node_modules:/workspace/packages/contracts/node_modules
+      - tsconfig_node_modules:/workspace/packages/tsconfig/node_modules
+    environment:
+      NODE_ENV: test
+      APP_ENV: development
+      LOG_LEVEL: silent
+      DATABASE_URL: postgresql://postgres:docker@postgres-test:5432/todolist_test
+      APP_URL: http://localhost:3000
+      BETTER_AUTH_SECRET: test-only-secret-at-least-32-characters
+      ALLOW_DB_SEED: 'true'
+    depends_on:
+      deps:
+        condition: service_completed_successfully
+      postgres-test:
+        condition: service_healthy
+    command: pnpm test:int
