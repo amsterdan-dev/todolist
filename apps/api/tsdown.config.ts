@@ -11,7 +11,7 @@ export default defineConfig({
   target: 'node24',
   clean: true,
   deps: {
-    neverBundle: ['pino', 'pino-pretty'],
+    neverBundle: ['pino', 'pino-pretty', 'pg', 'pg-native'],
     alwaysBundle: ['@todolist/contracts'],
   },
 });

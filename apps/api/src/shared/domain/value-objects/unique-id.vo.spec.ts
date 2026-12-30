@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 
-import { InvalidUniqueIdError } from '../errors/invalid-unique-id.error';
+import { InvalidIdError } from '../errors/invalid-id.error';
 import { UniqueId } from './unique-id.vo';
 
 describe('UniqueId', () => {
@@ -21,11 +21,11 @@ describe('UniqueId', () => {
     expect(first.equals(different)).toBe(false);
   });
 
-  it('throws InvalidUniqueIdError on invalid or unanchored values', () => {
+  it('throws InvalidIdError on invalid or unanchored values', () => {
     const valid = '0195a2b0-1234-7abc-8def-0123456789ab';
-    expect(() => UniqueId.fromString('not-a-uuid')).toThrow(InvalidUniqueIdError);
-    expect(() => UniqueId.fromString('')).toThrow(InvalidUniqueIdError);
-    expect(() => UniqueId.fromString(`prefix-${valid}`)).toThrow(InvalidUniqueIdError);
-    expect(() => UniqueId.fromString(`${valid}-suffix`)).toThrow(InvalidUniqueIdError);
+    expect(() => UniqueId.fromString('not-a-uuid')).toThrow(InvalidIdError);
+    expect(() => UniqueId.fromString('')).toThrow(InvalidIdError);
+    expect(() => UniqueId.fromString(`prefix-${valid}`)).toThrow(InvalidIdError);
+    expect(() => UniqueId.fromString(`${valid}-suffix`)).toThrow(InvalidIdError);
   });
 });
