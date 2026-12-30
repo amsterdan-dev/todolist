@@ -6,9 +6,9 @@ Este documento é o **ponto oficial de retomada** entre sessões de trabalho (hu
 
 ## Resumo Rápido para Retomada
 
-- **Fase atual:** Etapa 5 — Docker de Produção, CI/CD, GHCR e Deploy na Railway (em andamento).
-- **Última entrega concluída:** **Subetapa `5.1`** — Dockerfiles de Produção, `--profile prod`, Ruleset e CI (2026-12-30).
-- **Próxima subetapa:** **`5.2` — CD (`cd.yml` + `promote.yml`), GHCR, Railway e Guia Perfil Curso / Coolify**.
+- **Fase atual:** **v1 100% concluída!** Todas as **5 macroetapas e 13 subetapas (`1.1` a `5.2`)** foram implementadas, validadas e integradas na `main` com tags `aula-01-01` a `aula-05-02`.
+- **Última entrega concluída:** **Subetapa `5.2`** — CD (`cd.yml` + `promote.yml`), GHCR, Railway e Guia Perfil Curso / Coolify (2026-12-30).
+- **Próxima subetapa:** Nenhuma na v1 — pronto para conectar os segredos da Railway (`RAILWAY_STAGING_TOKEN` / `RAILWAY_PRODUCTION_TOKEN`) seguindo [`docs/11-guia-de-deploy-railway-e-coolify.md`](./11-guia-de-deploy-railway-e-coolify.md).
 - **Bloqueios ou pendências:** Nenhum.
 - **Onde conferir escopo e DoD da próxima subetapa:** [08 — UI, Testes e CI/CD](./08-ui-testes-e-ci-cd.md), [ADR-027](./05-adrs/ADR-027-design-e-padroes-codigo-frontend.md) e [ADR-028](./05-adrs/ADR-028-direcao-visual-home-demo-ilustracoes-svg.md).
 
@@ -41,7 +41,7 @@ Este documento é o **ponto oficial de retomada** entre sessões de trabalho (hu
 | **4.3** | Etapa 4 — Frontend | `/lists/$listId`, tarefas escaneáveis por cor semântica, filtros na URL, `Motion Reorder` (drag + teclado + `aria-live`), `AlertDialog` e `error-messages.ts` | Concluída | 2026-12-30 | #10 / `aula-04-03` |
 | **4.4** | Etapa 4 — Frontend | Home `/` em 3 partes (Header **"Entrar"** + Hero, Demo `localStorage` TTL 7d/limites, Footer), `GET /api/health`, `ENABLE_REDACT`, selo `staging`, testes e validação no build Nitro | Concluída | 2026-12-30 | #11 / `aula-04-04` |
 | **5.1** | Etapa 5 — CI/CD e Deploy | Ruleset `main`, PR template, Dependabot, `docker/{api,web}.Dockerfile`, `--profile prod` local, `pr-title.yml`, `ci.yml` e `mutation.yml` | Concluída | 2026-12-30 | #12 / `aula-05-01` |
-| **5.2** | Etapa 5 — CI/CD e Deploy | `cd.yml` (smoke test + GHCR + `staging` sequencial), `promote.yml` (`production`), Railway e guia Perfil Curso (\$0) + Coolify | Pendente | — | — |
+| **5.2** | Etapa 5 — CI/CD e Deploy | `cd.yml` (smoke test + GHCR + `staging` sequencial), `promote.yml` (`production`), Railway e guia Perfil Curso (\$0) + Coolify | Concluída | 2026-12-30 | #13 / `aula-05-02` |
 
 ---
 
@@ -218,6 +218,19 @@ Este documento é o **ponto oficial de retomada** entre sessões de trabalho (hu
 - **Decisões / Ajustes:**
   - `api-prod` e `web-prod` expõem portas `4001` e `4000` por padrão (`PROD_API_PORT`/`PROD_WEB_PORT`) para coexistir sem conflito com as portas de dev (`3001`/`3000`), e `./dev prod` inicia diretamente `postgres migrate api-prod web-prod`.
 - **Próximo passo exato:** Executar **Subetapa 5.2** — criar `.github/workflows/cd.yml` (build `linux/amd64` + smoke test completo em container + push GHCR `:<sha>`/`:staging` + redeploy sequencial `api → web` na Railway `staging`) e `.github/workflows/promote.yml` (`docker buildx imagetools create` `:production`/`:latest` sem rebuild + redeploy sequencial na Railway `production`), além do guia final de deploy (Railway Hobby, Perfil Curso \$0 e Coolify).
+
+### Subetapa 5.2 — CD (`cd.yml` + `promote.yml`), GHCR, Railway e Guia de Deploy (`Concluída` em 2026-12-30)
+- **Entregues:**
+  - `.github/workflows/cd.yml`: acionado após `CI` verde na `main` (e via `workflow_dispatch`), compila imagens `linux/amd64` com cache GHA, executa smoke test completo em rede Docker isolada (`postgres:17-alpine` + `node dist/db/migrate.js` + `api` `/health/ready` + `web` em `APP_ENV=staging` verificando `X-Robots-Tag`, `/robots.txt`, `/api/health`, `/`, `/sign-in`, proxy RPC e `SIGTERM` exit `0`), publica no GHCR (`:<sha>` e `:staging`) e executa redeploy sequencial na Railway `staging` quando `RAILWAY_STAGING_TOKEN` estiver configurado.
+  - `.github/workflows/promote.yml`: protegido por `environment: production` (aprovação humana), promove a mesma imagem imutável validada em homologação sem rebuild via `docker buildx imagetools create` (`:production` e `:latest`) e dispara o redeploy sequencial na Railway `production` quando `RAILWAY_PRODUCTION_TOKEN` estiver configurado.
+  - `.github/scripts/railway-sequential-redeploy.sh`: script reutilizável que captura o ID de deployment anterior, dispara `railway redeploy --service api --yes`, faz polling até `SUCCESS` (abortando em `FAILED`/`CRASHED`/`REMOVED`) e só então atualiza `web`.
+  - [`docs/11-guia-de-deploy-railway-e-coolify.md`](./11-guia-de-deploy-railway-e-coolify.md): guia passo a passo para ativar o Ruleset da `main`, configurar o Environment `production`, subir na Railway Hobby (`staging` + `production`), rodar no Perfil Curso (\$0 na Railway Free) e migrar para Coolify (open source).
+- **Validações:**
+  - `bash -n .github/scripts/railway-sequential-redeploy.sh` verde.
+  - `./dev check:fix && ./dev verify && ./dev test:int` 100% verdes em todo o monorepo.
+- **Decisões / Ajustes:**
+  - Nenhum desvio de escopo; todas as 13 subetapas da v1 concluídas e tagueadas de `aula-01-01` a `aula-05-02`.
+- **Próximo passo exato:** Configurar os projetos/tokens da Railway e o reviewer do Environment `production` no GitHub seguindo [`docs/11-guia-de-deploy-railway-e-coolify.md`](./11-guia-de-deploy-railway-e-coolify.md).
 
 <!-- Modelo para novas entradas (copiar ao concluir cada subetapa):
 ### Subetapa X.Y — Título (`Concluída` em YYYY-MM-DD)
