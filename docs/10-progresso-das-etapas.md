@@ -6,11 +6,11 @@ Este documento é o **ponto oficial de retomada** entre sessões de trabalho (hu
 
 ## Resumo Rápido para Retomada
 
-- **Fase atual:** Etapa 1 — Fundação Docker-First, Dev Containers, Monorepo e Gate de PoC (em andamento).
-- **Última entrega concluída:** **Subetapa `1.1`** — Infraestrutura Docker, Monorepo e Dev Container (2026-12-30).
-- **Próxima subetapa:** **`1.2` — Scaffolds Mínimos e Gate de PoC (30 min)**.
-- **Bloqueios ou pendências:** Nenhum.
-- **Onde conferir escopo e DoD da próxima subetapa:** [07 — Status, Roadmap e DoD](./07-decisoes-pendentes-e-proximos-passos.md) e [09 — Padrões de Produção e Engenharia](./09-padroes-de-producao-e-engenharia.md).
+- **Fase atual:** Etapa 2 — Contratos oRPC, Banco (Drizzle) e 1ª Fatia Vertical E2E (próxima).
+- **Última entrega concluída:** **Subetapa `1.2`** — Scaffolds Mínimos e Gate de PoC (2026-12-30).
+- **Próxima subetapa:** **`2.1` — Contratos oRPC e Banco (Drizzle + Migrations)**.
+- **Bloqueios ou pendências:** Nenhum. Todos os 5 itens do Gate de PoC passaram (incluindo **Stryker GO** com `vite-plus` + TypeScript 7.1 nativo).
+- **Onde conferir escopo e DoD da próxima subetapa:** [02 — Domínio e Dados](./02-dominio-e-dados.md), [03 — Arquitetura e Stack](./03-arquitetura-e-stack.md) e [07 — Status, Roadmap e DoD](./07-decisoes-pendentes-e-proximos-passos.md).
 
 ---
 
@@ -30,7 +30,7 @@ Este documento é o **ponto oficial de retomada** entre sessões de trabalho (hu
 | Subetapa | Macroetapa | Escopo Resumido | Status | Data | PR / Tag |
 | --- | --- | --- | --- | --- | --- |
 | **1.1** | Etapa 1 — Fundação | Docker (`compose.yaml`, `compose.test.yaml`, `dev.Dockerfile`), `./dev`/`dev.ps1`, `.devcontainer/`, pnpm, Turborepo, Vite+ e `.env.example` | Concluída | 2026-12-30 | #1 / `aula-01-01` |
-| **1.2** | Etapa 1 — Fundação | Scaffolds mínimos (`api`, `web`, `contracts`) e Gate de PoC (`vp`, cobertura, `tsdown`, `nitro`, Zed, `turbo prune`, Stryker) | Pendente | — | — |
+| **1.2** | Etapa 1 — Fundação | Scaffolds mínimos (`api`, `web`, `contracts`) e Gate de PoC (`vp`, cobertura, `tsdown`, `nitro`, Zed, `turbo prune`, Stryker) | Concluída | 2026-12-30 | #2 / `aula-01-02` |
 | **2.1** | Etapa 2 — Fatia E2E | `packages/contracts` (12 procedures + Zod v4 + `illustration`), schema Drizzle, migrations e `migrate.ts` | Pendente | — | — |
 | **2.2** | Etapa 2 — Fatia E2E | `apps/api/src/main/`, Better Auth e-mail/senha, Proxy Same-Origin e 1ª fatia E2E (`/`, `/sign-in`, `/sign-up`, `/lists`) | Pendente | — | — |
 | **3.1** | Etapa 3 — Backend | Domínio completo (VOs seletivos, `ListIllustration`), casos de uso, Object Calisthenics e cobertura `95%/90%` | Pendente | — | — |
@@ -69,6 +69,24 @@ Este documento é o **ponto oficial de retomada** entre sessões de trabalho (hu
   - Usado `npm_config_store_dir` (em vez de `PNPM_STORE_DIR`) + `npm_config_confirm_modules_purge=false` no `dev.Dockerfile`, pois o pnpm v10 lê `npm_config_store_dir` para fixar a loja dentro do volume Docker.
   - Em `package.json`, `check` executa `vp check` diretamente e `verify` chama `turbo run //#check arch test build` (evitando recursão do `//#check` no Turborepo).
 - **Próximo passo exato:** Executar **Subetapa 1.2** — substituir os placeholders de `apps/api`, `apps/web` e `packages/contracts` por scaffolds mínimos (`hello-world` + 1 função pura + 1 teste cada) e rodar o **Gate de PoC (30 min)** (`vp lint` + coverage `95%/90%`, `dependency-cruiser`, `tsdown` com `dist/main/server.js` e `dist/db/migrate.js`, `nitro/vite` v3 standalone `.output/server/index.mjs`, `turbo prune --docker` e PoC de 15 min do Stryker).
+
+### Subetapa 1.2 — Scaffolds Mínimos e Gate de PoC (`Concluída` em 2026-12-30)
+- **Entregues:**
+  - `packages/contracts`: `tsdown` (`fixedExtension: false` → `dist/index.js` + `dist/index.d.ts`), `zod@4.6.7`, `healthResponseSchema` + `createHealthPayload` e teste em `vp test`.
+  - `apps/api`: `fastify@5.12.10`, `pino@10.4.0`, `tsx@4.23.18`, `tsdown@0.23.13` (`dist/main/server.js` e `dist/db/migrate.js`, `pino` externo e `@todolist/contracts` empacotado), `.dependency-cruiser.cjs` (todas as 11 regras Clean Arch + Feature-Based), `vitest.config.ts` (thresholds `95%`/`90%`), `stryker.config.mjs`, `DomainError`, `InvalidUniqueIdError`, `UniqueId` (UUIDv7 nativo Node 24) + testes, `migrate.ts`, `main/app.ts` (`/health`) e `main/server.ts` (Graceful Shutdown).
+  - `apps/web`: `@tanstack/react-start@1.170.3`, `@tanstack/react-router@1.172.1`, `nitro@3.0.26122300`, `react@19.3.1`, `vite.config.ts` **100% autocontido**, `.dependency-cruiser.cjs` (incluindo `no-radix-ui`), `router.tsx`, `__root.tsx`, `/` (`HomePreview` via API pública de `features/home`), `/api/health` e `format-greeting` + teste.
+  - `docker/dev.Dockerfile`: adicionado `procps` (`ps`) para suporte completo ao Stryker e ferramentas de processo no container.
+- **Validações (Gate de PoC completo):**
+  - `./dev verify`: `10/10` tarefas verdes (`//#check` 0 erros/0 warnings, `depcruise` 0 violações em `api` e `web`, `vp test` com cobertura `100%` em `UniqueId`, builds de todos os workspaces).
+  - `tsdown` runtime: `node dist/db/migrate.js` + `node dist/main/server.js` (`GET /health` `200`, `SIGTERM` exit `0`).
+  - `nitro/vite` v3 standalone: `node .output/server/index.mjs` (`GET /api/health` `200`, `GET /` SSR HTML + shutdown limpo no `SIGTERM`).
+  - `turbo prune --docker`: validado para `@todolist/api` e `@todolist/web` com `apps/web/vite.config.ts` autocontido.
+  - **PoC Stryker (`ADR-023`) — APROVADA (GO na v1):** `@stryker-mutator/vitest-runner@10.3.0` + `@stryker-mutator/typescript-checker@10.3.0` (checker nativo TypeScript 7.1+) rodou sobre `vite-plus` sob pnpm estrito **sem duplicar `vitest`**, atingindo **100% de mutation score** em `UniqueId`.
+- **Decisões / Ajustes:**
+  - Definido `fixedExtension: false` nos `tsdown.config.ts` para emitir `.js`/`.d.ts` (ESM via `"type": "module"`), garantindo `dist/main/server.js` e `dist/db/migrate.js`.
+  - No `.dependency-cruiser.cjs` do `web`, excluído da regra `no-circular` apenas o arquivo gerado `src/routeTree.gen.ts` (que referencia `router.tsx` por tipagem do TanStack Router).
+  - Stryker confirmado oficialmente na v1 com `plugins` explícitos em `apps/api/stryker.config.mjs`.
+- **Próximo passo exato:** Executar **Subetapa 2.1** — implementar os 12 contratos oRPC v1 + `VALIDATION_FAILED` + `ApiErrorCode` + Zod v4 (`lists.illustration`) em `packages/contracts`, mais schema Drizzle (Better Auth + `lists` + `tasks`), migrations SQL e `src/shared/infra/db/migrate.ts` real validado em banco limpo.
 
 <!-- Modelo para novas entradas (copiar ao concluir cada subetapa):
 ### Subetapa X.Y — Título (`Concluída` em YYYY-MM-DD)

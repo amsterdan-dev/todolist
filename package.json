@@ -13,6 +13,7 @@
     "arch": "turbo run arch",
     "test": "turbo run test",
     "test:int": "pnpm --filter @todolist/api test:int",
+    "test:mutation": "pnpm --filter @todolist/api test:mutation",
     "verify": "turbo run //#check arch test build",
     "db:generate": "pnpm --filter @todolist/api db:generate",
     "db:migrate": "pnpm --filter @todolist/api db:migrate",

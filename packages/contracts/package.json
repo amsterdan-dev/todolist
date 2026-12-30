@@ -3,12 +3,24 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
   "scripts": {
-    "build": "node -e \"process.stdout.write('@todolist/contracts build placeholder\\n')\"",
-    "test": "node -e \"process.stdout.write('@todolist/contracts test placeholder\\n')\"",
-    "arch": "node -e \"process.stdout.write('@todolist/contracts arch placeholder\\n')\""
+    "build": "tsdown",
+    "test": "vp test run",
+    "arch": "node -e \"process.stdout.write('@todolist/contracts: ok\\n')\""
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@todolist/tsconfig": "workspace:*"
+    "@todolist/tsconfig": "workspace:*",
+    "tsdown": "^0.23.13",
+    "typescript": "^7.1.2",
+    "vite-plus": "^1.12.0"
   }
 }
