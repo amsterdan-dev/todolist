@@ -1,0 +1,79 @@
+# 10 — Progresso das Etapas e Diário de Execução
+
+Este documento é o **ponto oficial de retomada** entre sessões de trabalho (humanos e agentes de IA). O roadmap da v1 foi dividido em **5 macroetapas e 13 subetapas curtas (`1.1` a `5.2`)** para que cada entrega caiba com folga em uma janela de tokens de 5 horas, sempre terminando com código validado e estado limpo.
+
+---
+
+## Resumo Rápido para Retomada
+
+- **Fase atual:** Etapa 1 — Fundação Docker-First, Dev Containers, Monorepo e Gate de PoC (em andamento).
+- **Última entrega concluída:** **Subetapa `1.1`** — Infraestrutura Docker, Monorepo e Dev Container (2026-12-30).
+- **Próxima subetapa:** **`1.2` — Scaffolds Mínimos e Gate de PoC (30 min)**.
+- **Bloqueios ou pendências:** Nenhum.
+- **Onde conferir escopo e DoD da próxima subetapa:** [07 — Status, Roadmap e DoD](./07-decisoes-pendentes-e-proximos-passos.md) e [09 — Padrões de Produção e Engenharia](./09-padroes-de-producao-e-engenharia.md).
+
+---
+
+## Protocolo Obrigatório de Cada Subetapa
+
+1. **Ao iniciar uma sessão:** leia o bloco **Resumo Rápido para Retomada** acima e a entrada da última subetapa concluída — evite reler toda a documentação sem necessidade.
+2. **Durante a subetapa:** mantenha o foco estrito no escopo da subetapa atual (sem antecipar tarefas da próxima).
+3. **Ao concluir a subetapa:**
+   - Rode as validações previstas no DoD (ex.: `./dev verify` quando aplicável).
+   - Atualize a tabela de status abaixo, o **Resumo Rápido para Retomada** e adicione um registro no **Diário de Execução** com: o que foi entregue, validações executadas, decisões/desvios (com ADR se houver) e o ponto exato de retomada.
+   - Atualize a linha de fase em [`AGENTS.md`](../AGENTS.md) e [`README.md`](../README.md) quando mudar de macroetapa.
+
+---
+
+## Quadro Geral das 13 Subetapas
+
+| Subetapa | Macroetapa | Escopo Resumido | Status | Data | PR / Tag |
+| --- | --- | --- | --- | --- | --- |
+| **1.1** | Etapa 1 — Fundação | Docker (`compose.yaml`, `compose.test.yaml`, `dev.Dockerfile`), `./dev`/`dev.ps1`, `.devcontainer/`, pnpm, Turborepo, Vite+ e `.env.example` | Concluída | 2026-12-30 | — |
+| **1.2** | Etapa 1 — Fundação | Scaffolds mínimos (`api`, `web`, `contracts`) e Gate de PoC (`vp`, cobertura, `tsdown`, `nitro`, Zed, `turbo prune`, Stryker) | Pendente | — | — |
+| **2.1** | Etapa 2 — Fatia E2E | `packages/contracts` (12 procedures + Zod v4 + `illustration`), schema Drizzle, migrations e `migrate.ts` | Pendente | — | — |
+| **2.2** | Etapa 2 — Fatia E2E | `apps/api/src/main/`, Better Auth e-mail/senha, Proxy Same-Origin e 1ª fatia E2E (`/`, `/sign-in`, `/sign-up`, `/lists`) | Pendente | — | — |
+| **3.1** | Etapa 3 — Backend | Domínio completo (VOs seletivos, `ListIllustration`), casos de uso, Object Calisthenics e cobertura `95%/90%` | Pendente | — | — |
+| **3.2** | Etapa 3 — Backend | Repositórios Drizzle, `DrizzleListOwnershipChecker`, `Reorder` com advisory lock, Contract Tests (`postgres-test`) e teste de `error-codes.md` | Pendente | — | — |
+| **3.3** | Etapa 3 — Backend | OAuth Google/GitHub, rate limit, Pino com redação, `/health` + `/health/ready`, Graceful Shutdown, Scalar `/docs`, `db:seed` e `dependency-cruiser` | Pendente | — | — |
+| **4.1** | Etapa 4 — Frontend | Base visual *CSS Awards*, tema anti-FOUC, shadcn Base UI (`≤ 150` linhas), toast nativo, `WorkspaceDataSource` e **15 SVGs 2D** animados no hover | Pendente | — | — |
+| **4.2** | Etapa 4 — Frontend | `/sign-in` e `/sign-up` com `Tabs` ilustrados, `/lists` com cards coloridos, seletor de 15 SVGs + 6 cores e transição expandindo SVG na tela | Pendente | — | — |
+| **4.3** | Etapa 4 — Frontend | `/lists/$listId`, tarefas escaneáveis por cor semântica, filtros na URL, `Motion Reorder` (drag + teclado + `aria-live`), `AlertDialog` e `error-messages.ts` | Pendente | — | — |
+| **4.4** | Etapa 4 — Frontend | Home `/` em 3 partes (Header **"Entrar"** + Hero, Demo `localStorage` TTL 7d/limites, Footer), `GET /api/health`, `ENABLE_REDACT`, selo `staging`, testes e validação no build Nitro | Pendente | — | — |
+| **5.1** | Etapa 5 — CI/CD e Deploy | Ruleset `main`, PR template, Dependabot, `docker/{api,web}.Dockerfile`, `--profile prod` local, `pr-title.yml`, `ci.yml` e `mutation.yml` | Pendente | — | — |
+| **5.2** | Etapa 5 — CI/CD e Deploy | `cd.yml` (smoke test + GHCR + `staging` sequencial), `promote.yml` (`production`), Railway e guia Perfil Curso (\$0) + Coolify | Pendente | — | — |
+
+---
+
+## Diário de Execução
+
+### Etapa 0 — Planejamento Completo da v1 (`Concluída` em 2026-12-30)
+- **Entregues:** Documentação base (`docs/01` a `docs/10`, `glossary.md`, `error-codes.md`), **28 ADRs** (`ADR-001` a `ADR-028`), `README.md` e `AGENTS.md`.
+- **Validações:** Duas auditorias multi-agente (nota final 8,6/10 — **GO definitivo**), revisão de consistência entre ADRs, rotas, códigos de erro (15 erros de domínio) e roadmap.
+- **Decisões de destaque:** Stack TS end-to-end Docker-first (`Node 24 LTS`, `oRPC`, `Fastify`, `Better Auth`, `Drizzle`, `TanStack Start + Nitro`, `Base UI`, `Motion` core MIT, `Vite+`), política Open-Source-First (`ADR-025`), padrões de código Backend (`ADR-026`) e Frontend (`ADR-027`), direção visual *CSS Awards* + Home 3 partes + Demo `localStorage` (TTL 7 dias, 5 listas / 20 tarefas) + 15 SVGs 2D (`ADR-028`), e divisão em 13 subetapas para caber em janelas de 5h.
+- **Próximo passo exato:** Iniciar **Subetapa 1.1** criando os arquivos de infraestrutura Docker, monorepo pnpm/Turborepo, Vite+ raiz e Dev Container.
+
+### Subetapa 1.1 — Infraestrutura Docker, Monorepo e Dev Container (`Concluída` em 2026-12-30)
+- **Entregues:**
+  - Docker & Dev Containers: `docker/dev.Dockerfile` (`node:24-slim` / `v24.24.0` + `pnpm@10.34.10` + UID/GID + mount points com `chown` + `npm_config_store_dir=/workspace/node_modules/.pnpm-store`), `compose.yaml` (`deps`, `postgres:17-alpine`, `api`, `web`, `cli` com imagem compartilhada `todolist-ts-dev:local`), `compose.test.yaml` (`postgres-test` em `tmpfs` + `cli-test`), `.devcontainer/devcontainer.json` (Zed + VS Code) e `.devcontainer/compose.devcontainer.yaml` (`workspace` com `init: true`).
+  - Wrappers & Ambiente: `./dev` (POSIX `sh` executável com autodetecção de `/.dockerenv`), `dev.ps1` (PowerShell), `.env.example`, `.gitignore` e `.dockerignore`.
+  - Monorepo & Qualidade: `package.json` raiz (`vite-plus@1.12.0`, `turbo@2.11.18`, `typescript@7.1.2`, `dependency-cruiser@18.9.1`, `@types/node@24.19.5`), `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `turbo.json` (`//#check`, `build`, `test`, `test:int`, `arch`, `dev`), `vite.config.ts` (Oxfmt + Oxlint type-aware + Object Calisthenics calibrado no backend + limites de componentização `≤ 150` linhas no frontend), `tsconfig.json`, `packages/tsconfig/{base,node,react}.json` e `package.json` placeholders em `apps/{api,web}` e `packages/contracts`.
+- **Validações:**
+  - `docker compose config` verde para `compose.yaml`, `compose.test.yaml` e `.devcontainer/compose.devcontainer.yaml` (testado inclusive a partir de `.devcontainer/`).
+  - `./dev up:d --build` subiu `deps`, `postgres` (`healthy`), `api` e `web` sem Node no host; `node -v` confirmou `v24.24.0` com `crypto.randomUUIDv7()` nativo.
+  - `./dev test:int` subiu `postgres-test` em `tmpfs` (`healthy`) e executou o script de integração.
+  - Serviço `workspace` do Dev Container validou `/.dockerenv`, autodetecção do `./dev` e `./dev verify` (`10/10` tarefas, `vp check` 0 erros/0 warnings).
+  - `pnpm store path` validado em `/workspace/node_modules/.pnpm-store/v10` (sem `.pnpm-store` no host, sem `EXDEV`, `pnpm-lock.yaml` pertencendo ao UID/GID do host).
+- **Decisões / Ajustes:**
+  - Adicionado `image: todolist-ts-dev:local` em todos os serviços dev para evitar colisão com imagens locais de outros projetos chamados `todolist` e compilar `dev.Dockerfile` uma única vez.
+  - Usado `npm_config_store_dir` (em vez de `PNPM_STORE_DIR`) + `npm_config_confirm_modules_purge=false` no `dev.Dockerfile`, pois o pnpm v10 lê `npm_config_store_dir` para fixar a loja dentro do volume Docker.
+  - Em `package.json`, `check` executa `vp check` diretamente e `verify` chama `turbo run //#check arch test build` (evitando recursão do `//#check` no Turborepo).
+- **Próximo passo exato:** Executar **Subetapa 1.2** — substituir os placeholders de `apps/api`, `apps/web` e `packages/contracts` por scaffolds mínimos (`hello-world` + 1 função pura + 1 teste cada) e rodar o **Gate de PoC (30 min)** (`vp lint` + coverage `95%/90%`, `dependency-cruiser`, `tsdown` com `dist/main/server.js` e `dist/db/migrate.js`, `nitro/vite` v3 standalone `.output/server/index.mjs`, `turbo prune --docker` e PoC de 15 min do Stryker).
+
+<!-- Modelo para novas entradas (copiar ao concluir cada subetapa):
+### Subetapa X.Y — Título (`Concluída` em YYYY-MM-DD)
+- **Entregues:** resumo curto dos módulos/arquivos criados ou alterados.
+- **Validações:** comandos rodados e resultado (ex.: `./dev verify` verde).
+- **Decisões / Ajustes:** desvios relevantes ou ADRs adicionados/atualizados (ou "Nenhum").
+- **Próximo passo exato:** objetivo da próxima subetapa e pontos de atenção.
+-->
