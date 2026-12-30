@@ -42,7 +42,10 @@
             "context": "Quality, Tests & Builds"
           },
           {
-            "context": "Production Docker Build"
+            "context": "Docker Build API"
+          },
+          {
+            "context": "Docker Build Web"
           }
         ]
       }
