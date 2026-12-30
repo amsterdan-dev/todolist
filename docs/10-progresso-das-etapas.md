@@ -6,11 +6,11 @@ Este documento é o **ponto oficial de retomada** entre sessões de trabalho (hu
 
 ## Resumo Rápido para Retomada
 
-- **Fase atual:** Etapa 2 — Contratos oRPC, Banco (Drizzle) e 1ª Fatia Vertical E2E (em andamento).
-- **Última entrega concluída:** **Subetapa `2.1`** — Contratos oRPC e Banco (Drizzle + Migrations) (2026-12-30).
-- **Próxima subetapa:** **`2.2` — Auth Básica, Proxy e 1ª Fatia Vertical E2E**.
+- **Fase atual:** Etapa 3 — Backend Completo, Hardening e Confiabilidade (`apps/api`) (próxima; **Ciclo 1 concluído!**).
+- **Última entrega concluída:** **Subetapa `2.2`** — Auth Básica, Proxy e 1ª Fatia Vertical E2E (2026-12-30).
+- **Próxima subetapa:** **`3.1` — Domínio, Value Objects e Casos de Uso**.
 - **Bloqueios ou pendências:** Nenhum.
-- **Onde conferir escopo e DoD da próxima subetapa:** [03 — Arquitetura e Stack](./03-arquitetura-e-stack.md), [ADR-015](./05-adrs/ADR-015-autenticacao-better-auth-e-proxy-same-origin.md) e [07 — Status, Roadmap e DoD](./07-decisoes-pendentes-e-proximos-passos.md).
+- **Onde conferir escopo e DoD da próxima subetapa:** [02 — Domínio e Dados](./02-dominio-e-dados.md), [ADR-026](./05-adrs/ADR-026-design-e-padroes-codigo-backend.md) e [07 — Status, Roadmap e DoD](./07-decisoes-pendentes-e-proximos-passos.md).
 
 ---
 
@@ -32,7 +32,7 @@ Este documento é o **ponto oficial de retomada** entre sessões de trabalho (hu
 | **1.1** | Etapa 1 — Fundação | Docker (`compose.yaml`, `compose.test.yaml`, `dev.Dockerfile`), `./dev`/`dev.ps1`, `.devcontainer/`, pnpm, Turborepo, Vite+ e `.env.example` | Concluída | 2026-12-30 | #1 / `aula-01-01` |
 | **1.2** | Etapa 1 — Fundação | Scaffolds mínimos (`api`, `web`, `contracts`) e Gate de PoC (`vp`, cobertura, `tsdown`, `nitro`, Zed, `turbo prune`, Stryker) | Concluída | 2026-12-30 | #2 / `aula-01-02` |
 | **2.1** | Etapa 2 — Fatia E2E | `packages/contracts` (12 procedures + Zod v4 + `illustration`), schema Drizzle, migrations e `migrate.ts` | Concluída | 2026-12-30 | #3 / `aula-02-01` |
-| **2.2** | Etapa 2 — Fatia E2E | `apps/api/src/main/`, Better Auth e-mail/senha, Proxy Same-Origin e 1ª fatia E2E (`/`, `/sign-in`, `/sign-up`, `/lists`) | Pendente | — | — |
+| **2.2** | Etapa 2 — Fatia E2E | `apps/api/src/main/`, Better Auth e-mail/senha, Proxy Same-Origin e 1ª fatia E2E (`/`, `/sign-in`, `/sign-up`, `/lists`) | Concluída | 2026-12-30 | #4 / `aula-02-02` |
 | **3.1** | Etapa 3 — Backend | Domínio completo (VOs seletivos, `ListIllustration`), casos de uso, Object Calisthenics e cobertura `95%/90%` | Pendente | — | — |
 | **3.2** | Etapa 3 — Backend | Repositórios Drizzle, `DrizzleListOwnershipChecker`, `Reorder` com advisory lock, Contract Tests (`postgres-test`) e teste de `error-codes.md` | Pendente | — | — |
 | **3.3** | Etapa 3 — Backend | OAuth Google/GitHub, rate limit, Pino com redação, `/health` + `/health/ready`, Graceful Shutdown, Scalar `/docs`, `db:seed` e `dependency-cruiser` | Pendente | — | — |
@@ -101,6 +101,19 @@ Este documento é o **ponto oficial de retomada** entre sessões de trabalho (hu
   - `drizzle.config.ts` lista os 3 arquivos `*.schema.ts` diretamente em array (sem barrel file `index.ts` interno em `apps/api`, seguindo ADR-026).
   - `tsdown.config.ts` mantém `pg` externo (`neverBundle`) junto com `pino`.
 - **Próximo passo exato:** Executar **Subetapa 2.2** — configurar `apps/api/src/main/` (validação de env Zod v4, Better Auth e-mail/senha, plugins Fastify encapsulados `/rpc/*` e `/api/auth/*` com `getSetCookie()`, handlers iniciais de listas/tarefas) + `apps/web` (Proxy Same-Origin endurecido, cliente oRPC + TanStack Query e 1ª fatia E2E navegável de `/`, `/sign-in`, `/sign-up` e `/lists`).
+
+### Subetapa 2.2 — Auth Básica, Proxy e 1ª Fatia Vertical E2E (`Concluída` em 2026-12-30)
+- **Entregues:**
+  - `apps/api`: `parseApiEnv` (Zod v4 com pareamento OAuth e segredo `>= 32` chars), `createAuth` (Better Auth `1.7.32` + Drizzle adapter `pg`, `disableImplicitLinking: true`, `useSecureCookies`, `trustedProxyHeaders`, sessão 7d/1d), plugins Fastify encapsulados e separados (`/api/auth/*` com `getSetCookie()` + `/rpc/*` com `@orpc/server/fastify` e mapeamento `ValidationError` → `VALIDATION_FAILED`), 12 procedures implementadas (`auth`, `lists`, `tasks`), `DrizzleListsRepository` e `DrizzleTasksRepository` (com `pg_advisory_xact_lock`, batch reorder SQL e `DrizzleListOwnershipChecker`), além dos testes unitários de todos os casos de uso.
+  - `apps/web`: Proxy Same-Origin endurecido (`same-origin-proxy.ts` + testes unitários cobrindo allowlist, anti-SSRF/traversal, CSRF `Origin`/MIME, `redirect: 'manual'`, `getSetCookie()`, anti-spoofing de IP e `x-request-id`), rotas proxy `/api/auth/$` e `/rpc/$`, cliente oRPC + TanStack Query (`orpc.ts`), cliente Better Auth same-origin (`auth-client.ts`), e 1ª fatia vertical navegável (`/`, `/sign-in`, `/sign-up`, `/lists`).
+  - `apps/web/vite.config.ts`: configurado `nitro.devServer.accessControl` confiando exclusivamente nas sub-redes privadas Docker (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `fc00::/7`) e host `web`, além de `server.allowedHosts`.
+- **Validações:**
+  - `./dev verify`: `10/10` tarefas verdes (`vp check` 112 arquivos / 0 erros e 0 warnings sob Object Calisthenics e limite de 150 linhas no front, `depcruise` 0 violações em `api` e `web`, `vp test --coverage` dentro de `95%/90%`, 3 builds verdes).
+  - Teste E2E ao vivo no Docker (`./dev up:d` + `./dev db:migrate` + fluxo real contra `http://localhost:3000`): Home SSR (`Entrar`) → SignUp Better Auth via Proxy + `Set-Cookie` → bloqueio CSRF `403` em `Origin` inválido → `lists.create` (`illustration: 'rocket'`) → `tasks.create` → `tasks.toggleStatus` → `lists.list` validando contadores `1/1`.
+- **Decisões / Ajustes:**
+  - `ListNotFoundError` (`LIST_NOT_FOUND`) posicionado em `shared/domain/errors/` para uso compartilhado por `lists` e `tasks` sem violar `no-cross-feature-imports` nem duplicar código de erro.
+  - Descoberto em teste real que o Nitro v3 bloqueia IPs da rede bridge Docker no dev server por padrão; resolvido com `devServer.accessControl.trustedIPs` restrito a sub-redes privadas RFC1918/ULA.
+- **Próximo passo exato:** Executar **Subetapa 3.1** — implementar todos os Value Objects seletivos (`UserId`, `Position`, `ListTitle`, `TaskTitle`, `TaskDescription`), entidades completas `List` e `Task` (`create`, `reconstitute`, `toSnapshot()`, `complete()`/`reopen()` idempotentes, `dueDate` civil, `ListIllustration`), todos os 15 erros de domínio, Test Data Builders (`*.builder.ts`) e testes unitários atingindo `>= 95%/90%` em `domain/` e `app/usecases/`.
 
 <!-- Modelo para novas entradas (copiar ao concluir cada subetapa):
 ### Subetapa X.Y — Título (`Concluída` em YYYY-MM-DD)

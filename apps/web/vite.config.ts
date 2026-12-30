@@ -4,9 +4,23 @@ import { nitro } from 'nitro/vite';
 import { defineConfig } from 'vite-plus';
 
 export default defineConfig({
-  plugins: [tanstackStart(), nitro(), viteReact()],
+  plugins: [
+    tanstackStart(),
+    nitro({
+      devServer: {
+        accessControl: {
+          trustedHosts: ['web'],
+          trustedIPs: ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', 'fc00::/7'],
+        },
+      },
+    }),
+    viteReact(),
+  ],
   resolve: {
     tsconfigPaths: true,
+  },
+  server: {
+    allowedHosts: ['web', 'localhost', '127.0.0.1'],
   },
   test: {
     environment: 'node',
