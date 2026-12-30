@@ -7,8 +7,8 @@ Este documento é o **ponto oficial de retomada** entre sessões de trabalho (hu
 ## Resumo Rápido para Retomada
 
 - **Fase atual:** Etapa 4 — Frontend Completo, Direção Visual *CSS Awards*, Demo, SVGs 2D e Redact (`apps/web`) (em andamento).
-- **Última entrega concluída:** **Subetapa `4.1`** — Base Visual *CSS Awards*, shadcn Base UI e 15 SVGs 2D (2026-12-30).
-- **Próxima subetapa:** **`4.2` — Auth com `Tabs`, Tela de Listas e Transição Fullscreen do SVG**.
+- **Última entrega concluída:** **Subetapa `4.2`** — Auth com `Tabs`, Tela de Listas e Transição Fullscreen do SVG (2026-12-30).
+- **Próxima subetapa:** **`4.3` — Tela de Tarefas Escaneáveis, Filtros na URL e `Motion Reorder`**.
 - **Bloqueios ou pendências:** Nenhum.
 - **Onde conferir escopo e DoD da próxima subetapa:** [08 — UI, Testes e CI/CD](./08-ui-testes-e-ci-cd.md), [ADR-027](./05-adrs/ADR-027-design-e-padroes-codigo-frontend.md) e [ADR-028](./05-adrs/ADR-028-direcao-visual-home-demo-ilustracoes-svg.md).
 
@@ -37,7 +37,7 @@ Este documento é o **ponto oficial de retomada** entre sessões de trabalho (hu
 | **3.2** | Etapa 3 — Backend | Repositórios Drizzle, `DrizzleListOwnershipChecker`, `Reorder` com advisory lock, Contract Tests (`postgres-test`) e teste de `error-codes.md` | Concluída | 2026-12-30 | #6 / `aula-03-02` |
 | **3.3** | Etapa 3 — Backend | OAuth Google/GitHub, rate limit, Pino com redação, `/health` + `/health/ready`, Graceful Shutdown, Scalar `/docs`, `db:seed` e `dependency-cruiser` | Concluída | 2026-12-30 | #7 / `aula-03-03` |
 | **4.1** | Etapa 4 — Frontend | Base visual *CSS Awards*, tema anti-FOUC, shadcn Base UI (`≤ 150` linhas), toast nativo, `WorkspaceDataSource` e **15 SVGs 2D** animados no hover | Concluída | 2026-12-30 | #8 / `aula-04-01` |
-| **4.2** | Etapa 4 — Frontend | `/sign-in` e `/sign-up` com `Tabs` ilustrados, `/lists` com cards coloridos, seletor de 15 SVGs + 6 cores e transição expandindo SVG na tela | Pendente | — | — |
+| **4.2** | Etapa 4 — Frontend | `/sign-in` e `/sign-up` com `Tabs` ilustrados, `/lists` com cards coloridos, seletor de 15 SVGs + 6 cores e transição expandindo SVG na tela | Concluída | 2026-12-30 | #9 / `aula-04-02` |
 | **4.3** | Etapa 4 — Frontend | `/lists/$listId`, tarefas escaneáveis por cor semântica, filtros na URL, `Motion Reorder` (drag + teclado + `aria-live`), `AlertDialog` e `error-messages.ts` | Pendente | — | — |
 | **4.4** | Etapa 4 — Frontend | Home `/` em 3 partes (Header **"Entrar"** + Hero, Demo `localStorage` TTL 7d/limites, Footer), `GET /api/health`, `ENABLE_REDACT`, selo `staging`, testes e validação no build Nitro | Pendente | — | — |
 | **5.1** | Etapa 5 — CI/CD e Deploy | Ruleset `main`, PR template, Dependabot, `docker/{api,web}.Dockerfile`, `--profile prod` local, `pr-title.yml`, `ci.yml` e `mutation.yml` | Pendente | — | — |
@@ -166,6 +166,19 @@ Este documento é o **ponto oficial de retomada** entre sessões de trabalho (hu
 - **Decisões / Ajustes:**
   - Nenhum desvio de escopo; toda a base visual está pronta para ser reutilizada tanto nas rotas autenticadas quanto na Demo `localStorage`.
 - **Próximo passo exato:** Executar **Subetapa 4.2** — construir `/sign-in` e `/sign-up` com `Tabs` ilustrados e OAuth dinâmico, a tela principal `/lists` com cards coloridos + seletor de 15 SVGs e 6 cores + `AlertDialog` + reordenação, e a transição animada expandindo o SVG da lista na tela (`ListCoverTransition`).
+
+### Subetapa 4.2 — Auth com `Tabs`, Tela de Listas e Transição Fullscreen do SVG (`Concluída` em 2026-12-30)
+- **Entregues:**
+  - Auth ilustrado (`features/auth/`): `/sign-in` e `/sign-up` com layout editorial vibrante (`AuthArtwork` exibindo artes 2D SVG animadas), shadcn Base UI `Tabs` sincronizadas entre Entrar e Criar conta, `<Field>` + Zod v4 (`auth-schemas.ts` + testes), botões OAuth Google/GitHub dinâmicos (`auth.getEnabledProviders`, `errorCallbackURL: '/sign-in'`), banner `role="alert"` traduzindo `?error=account_not_linked`/`access_denied` e redirecionamento automático para `/lists` se já autenticado.
+  - Shell autenticado (`routes/lists.tsx`, `routes/lists/index.tsx`, `routes/lists/$listId.tsx`, `AppShellHeader`, `AuthErrorPanel`): guarda de sessão distinguindo ausência de sessão (redirect `/sign-in`) de erro de API/rede (`AuthErrorPanel` com retry) e logout limpando `queryClient.clear()`.
+  - Tela principal `/lists` (`features/lists/`): grid de cards coloridos (`ListCard` com SVG 2D animado no hover + progresso `tabular-nums`), `ListFormDialog` com `role="radiogroup"` acessível de 6 cores e seletor visual das 15 ilustrações SVG 2D, `DeleteListDialog` (`AlertDialog`) exibindo a contagem exata de tarefas em cascata, reordenação via `Motion Reorder` (`ListReorderView`) + teclado com `aria-live="polite"`, e `ListsEmptyState`.
+  - Transição expansiva do SVG (`shared/components/layout/list-cover-transition.tsx`): ao clicar em uma lista, a ilustração 2D SVG e a cor da lista expandem cobrindo a tela (ou o frame contido na Demo) respeitando `reducedMotion` antes de abrir `/lists/$listId`.
+- **Validações:**
+  - `./dev check:fix` (0 erros e 0 warnings em 201 arquivos sob limites `≤ 150` linhas/arquivo e `≤ 80`/`40` linhas/função).
+  - `./dev verify`: `10/10` tarefas verdes (`depcruise` 0 violações, testes `auth-schemas.spec.ts` e `reorder-helpers.spec.ts` 100% verdes, build Nitro v3 verde).
+- **Decisões / Ajustes:**
+  - Estruturado `routes/lists.tsx` como layout autenticado com `<WorkspaceProvider source={orpcWorkspaceSource}>` e sub-rotas `routes/lists/index.tsx` e `routes/lists/$listId.tsx`, permitindo reutilizar `ListsWorkspace` integralmente na Demo da Home (Subetapa 4.4).
+- **Próximo passo exato:** Executar **Subetapa 4.3** — construir a experiência completa de `/lists/$listId` com tarefas escaneáveis por cor semântica (sem cor/imagem de card na tarefa), filtros sincronizados na URL, `Motion Reorder` com drag handle bloqueado quando filtros estão ativos + controles de teclado + `aria-live`, e ações de edição/exclusão com `Sheet` mobile.
 
 <!-- Modelo para novas entradas (copiar ao concluir cada subetapa):
 ### Subetapa X.Y — Título (`Concluída` em YYYY-MM-DD)

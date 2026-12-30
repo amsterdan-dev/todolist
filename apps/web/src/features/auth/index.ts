@@ -1,2 +1,2 @@
-export { AuthForm } from './components/auth-form';
-export type { AuthFormProps } from './components/auth-form';
+export { AuthPage } from './components/auth-page';
+export type { AuthPageProps } from './components/auth-page';
