@@ -1,6 +1,6 @@
 # TodoList Fullstack (TypeScript)
 
-> **Status do projeto:** Em implementação — **Etapa 5 (CI/CD e Deploy) em andamento** (`1.1` a `5.1` prontas; próxima: `5.2`). Acompanhe o progresso em [`docs/10-progresso-das-etapas.md`](./docs/10-progresso-das-etapas.md).
+> **Status do projeto:** **v1 100% concluída!** Todas as **13 subetapas (`1.1` a `5.2`)** implementadas, validadas em Docker e tagueadas de `aula-01-01` a `aula-05-02`. Veja [`docs/10-progresso-das-etapas.md`](./docs/10-progresso-das-etapas.md) e o guia de deploy em [`docs/11-guia-de-deploy-railway-e-coolify.md`](./docs/11-guia-de-deploy-railway-e-coolify.md).
 
 Aplicação fullstack de gerenciamento de listas de tarefas construída com **TypeScript end-to-end**, desenhada para ser **intencionalmente simples**, pronta para **produção** e estruturada como **material base para um curso didático** para futuros desenvolvedores.
 
@@ -59,6 +59,7 @@ Toda a documentação do projeto vive em [`docs/`](./docs/README.md).
 - **[07 — Status do Planejamento e Roadmap](./docs/07-decisoes-pendentes-e-proximos-passos.md)** — checklist concluído e ordem das etapas de implementação.
 - **[08 — UI da v1, Testes e CI/CD](./docs/08-ui-testes-e-ci-cd.md)** — telas, temas, drag-and-drop com Motion, pirâmide de testes (`vp test`) e GitHub Actions.
 - **[09 — Padrões de Produção e Engenharia](./docs/09-padroes-de-producao-e-engenharia.md)** — `dependency-cruiser`, Object Calisthenics no backend, logs Pino com redação, `/health/ready`, Graceful Shutdown e fluxo Git.
-- **[10 — Progresso das Etapas](./docs/10-progresso-das-etapas.md)** — diário de execução das 13 subetapas (`1.1`–`5.2`) e ponto de retomada entre sessões.
+- **[10 — Progresso das Etapas](./docs/10-progresso-das-etapas.md)** — diário de execução das 13 subetapas (`1.1`–`5.2`) concluídas.
+- **[11 — Guia Operacional de Deploy](./docs/11-guia-de-deploy-railway-e-coolify.md)** — passo a passo para GitHub Ruleset, Railway Hobby (`staging` + `production`), Perfil Curso (\$0) e Coolify.
 - **[Glossário (`docs/glossary.md`)](./docs/glossary.md)** e **[Códigos de Erro (`docs/error-codes.md`)](./docs/error-codes.md)** — linguagem ubíqua (código em inglês / docs em pt-BR) e catálogo vivo de erros validado por teste.
 - **[Guia para Agentes de IA (`AGENTS.md`)](./AGENTS.md)** — regras obrigatórias e contexto rápido para agentes que atuarem no repositório.

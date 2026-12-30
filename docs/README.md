@@ -24,7 +24,8 @@ Bem-vindo à base central de documentação do projeto. Esta documentação é t
 | [07 — Status, Roadmap e DoD](./07-decisoes-pendentes-e-proximos-passos.md) | Checklist consolidado, 5 etapas alinhadas ao curso e Definição de Pronto | Planejamento auditado e pronto |
 | [08 — UI, Testes e CI/CD](./08-ui-testes-e-ci-cd.md) | Telas da v1, temas, Motion Reorder, pirâmide de testes (`vp test`) e GitHub Actions | Planejamento aprovado |
 | [09 — Padrões de Produção e Engenharia](./09-padroes-de-producao-e-engenharia.md) | `dependency-cruiser`, Object Calisthenics no backend, logs Pino, `/health/ready`, Graceful Shutdown e fluxo Git | Planejamento aprovado |
-| [10 — Progresso das Etapas](./10-progresso-das-etapas.md) | Diário vivo das 13 subetapas (`1.1`–`5.2`) e ponto exato de retomada entre sessões | Ativo |
+| [10 — Progresso das Etapas](./10-progresso-das-etapas.md) | Diário vivo das 13 subetapas (`1.1`–`5.2`) e ponto exato de retomada entre sessões | Concluído (13/13) |
+| [11 — Guia de Deploy (Railway e Coolify)](./11-guia-de-deploy-railway-e-coolify.md) | Runbook operacional para GitHub Ruleset, Railway Hobby, Perfil Curso (\$0) e Coolify | Pronto |
 | [Glossário (Linguagem Ubíqua)](./glossary.md) | Mapeamento oficial PT-BR ↔ código em inglês | Ativo |
 | [Catálogo de Códigos de Erro](./error-codes.md) | Códigos estáveis de erro de domínio e mapeamento oRPC/HTTP (validado por teste) | Ativo |
 
