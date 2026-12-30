@@ -1,13 +1,14 @@
+import { parseApiEnv } from '../shared/infra/config/env';
+import { createDatabase } from '../shared/infra/db/client';
 import { buildApp } from './app';
 
-const DEFAULT_PORT = 3001;
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
-function registerShutdown(closeServer: () => Promise<void>): void {
+function registerShutdown(closeAll: () => Promise<void>): void {
   const handleSignal = () => {
     const timer = setTimeout(() => process.exit(1), SHUTDOWN_TIMEOUT_MS);
     timer.unref();
-    void closeServer().then(() => process.exit(0));
+    void closeAll().then(() => process.exit(0));
   };
 
   process.on('SIGTERM', handleSignal);
@@ -15,12 +16,16 @@ function registerShutdown(closeServer: () => Promise<void>): void {
 }
 
 async function start(): Promise<void> {
-  const app = buildApp();
-  const host = process.env.HOST ?? '::';
-  const port = Number(process.env.PORT ?? DEFAULT_PORT);
+  const env = parseApiEnv();
+  const { db, pool } = createDatabase(env.DATABASE_URL);
+  const app = await buildApp({ db, env });
 
-  registerShutdown(() => app.close());
-  await app.listen({ host, port });
+  registerShutdown(async () => {
+    await app.close();
+    await pool.end();
+  });
+
+  await app.listen({ host: env.HOST, port: env.PORT });
 }
 
 void start();

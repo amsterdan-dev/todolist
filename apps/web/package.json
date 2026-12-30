@@ -11,12 +11,17 @@
     "ui:add": "pnpm dlx shadcn@latest add"
   },
   "dependencies": {
+    "@orpc/client": "^1.17.4",
+    "@orpc/tanstack-query": "^1.17.4",
+    "@tanstack/react-query": "^5.109.0",
     "@tanstack/react-router": "^1.172.1",
     "@tanstack/react-start": "^1.170.3",
     "@todolist/contracts": "workspace:*",
+    "better-auth": "^1.7.32",
     "nitro": "^3.0.26122300",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@todolist/tsconfig": "workspace:*",
