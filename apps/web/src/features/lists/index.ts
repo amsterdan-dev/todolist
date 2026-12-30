@@ -1,2 +1,2 @@
-export { ListsPanel } from './components/lists-panel';
-export type { ListsPanelProps } from './components/lists-panel';
+export { ListsWorkspace } from './components/lists-workspace';
+export type { ListsWorkspaceProps } from './components/lists-workspace';

@@ -1,11 +1,18 @@
 import { createFileRoute } from '@tanstack/react-router';
+import { z } from 'zod';
 
-import { AuthForm } from '../features/auth/index';
+import { AuthPage } from '../features/auth/index';
+
+const authSearchSchema = z.object({
+  error: z.string().optional(),
+});
 
 export const Route = createFileRoute('/sign-up')({
+  validateSearch: authSearchSchema,
   component: SignUpRoute,
 });
 
 function SignUpRoute() {
-  return <AuthForm mode="sign-up" />;
+  const search = Route.useSearch();
+  return <AuthPage initialTab="sign-up" oauthError={search.error} />;
 }
