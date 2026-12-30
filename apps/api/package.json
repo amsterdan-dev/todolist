@@ -1,0 +1,16 @@
+{
+  "name": "@todolist/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node -e \"process.stdout.write('@todolist/api placeholder ready (Sub-stage 1.2 will add Fastify)\\n'); setInterval(() => {}, 60000);\"",
+    "build": "node -e \"process.stdout.write('@todolist/api build placeholder\\n')\"",
+    "test": "node -e \"process.stdout.write('@todolist/api test placeholder\\n')\"",
+    "test:int": "node -e \"process.stdout.write('@todolist/api test:int placeholder\\n')\"",
+    "arch": "node -e \"process.stdout.write('@todolist/api arch placeholder\\n')\""
+  },
+  "devDependencies": {
+    "@todolist/tsconfig": "workspace:*"
+  }
+}

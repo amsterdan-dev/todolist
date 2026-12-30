@@ -29,7 +29,7 @@ Este documento é o **ponto oficial de retomada** entre sessões de trabalho (hu
 
 | Subetapa | Macroetapa | Escopo Resumido | Status | Data | PR / Tag |
 | --- | --- | --- | --- | --- | --- |
-| **1.1** | Etapa 1 — Fundação | Docker (`compose.yaml`, `compose.test.yaml`, `dev.Dockerfile`), `./dev`/`dev.ps1`, `.devcontainer/`, pnpm, Turborepo, Vite+ e `.env.example` | Concluída | 2026-12-30 | — |
+| **1.1** | Etapa 1 — Fundação | Docker (`compose.yaml`, `compose.test.yaml`, `dev.Dockerfile`), `./dev`/`dev.ps1`, `.devcontainer/`, pnpm, Turborepo, Vite+ e `.env.example` | Concluída | 2026-12-30 | #1 / `aula-01-01` |
 | **1.2** | Etapa 1 — Fundação | Scaffolds mínimos (`api`, `web`, `contracts`) e Gate de PoC (`vp`, cobertura, `tsdown`, `nitro`, Zed, `turbo prune`, Stryker) | Pendente | — | — |
 | **2.1** | Etapa 2 — Fatia E2E | `packages/contracts` (12 procedures + Zod v4 + `illustration`), schema Drizzle, migrations e `migrate.ts` | Pendente | — | — |
 | **2.2** | Etapa 2 — Fatia E2E | `apps/api/src/main/`, Better Auth e-mail/senha, Proxy Same-Origin e 1ª fatia E2E (`/`, `/sign-in`, `/sign-up`, `/lists`) | Pendente | — | — |

@@ -1,0 +1,44 @@
+{
+  "name": "TodoList Dev Container",
+  "dockerComposeFile": ["../compose.yaml", "compose.devcontainer.yaml"],
+  "service": "workspace",
+  "workspaceFolder": "/workspace",
+  "remoteUser": "node",
+  "overrideCommand": false,
+  "forwardPorts": [3000, 3001, 5432],
+  "portsAttributes": {
+    "3000": {
+      "label": "Web (TanStack Start)"
+    },
+    "3001": {
+      "label": "API (Fastify + oRPC)"
+    },
+    "5432": {
+      "label": "PostgreSQL"
+    }
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": ["oxc.oxc-vscode", "bradlc.vscode-tailwindcss", "ms-azuretools.vscode-docker"],
+      "settings": {
+        "typescript.tsdk": "node_modules/typescript/lib",
+        "editor.formatOnSave": true,
+        "editor.defaultFormatter": "oxc.oxc-vscode",
+        "files.eol": "\n"
+      }
+    },
+    "zed": {
+      "settings": {
+        "format_on_save": "on",
+        "languages": {
+          "TypeScript": {
+            "language_servers": ["vtsls", "oxlint"]
+          },
+          "TSX": {
+            "language_servers": ["vtsls", "oxlint"]
+          }
+        }
+      }
+    }
+  }
+}

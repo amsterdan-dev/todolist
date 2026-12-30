@@ -1,0 +1,34 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "tasks": {
+    "//#check": {
+      "inputs": [
+        "vite.config.ts",
+        "tsconfig.json",
+        "apps/*/src/**",
+        "apps/*/tsconfig.json",
+        "packages/*/src/**",
+        "packages/*/tsconfig.json"
+      ],
+      "outputs": []
+    },
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**", ".output/**"]
+    },
+    "test": {
+      "dependsOn": ["^build"],
+      "outputs": ["coverage/**"]
+    },
+    "test:int": {
+      "cache": false
+    },
+    "arch": {
+      "outputs": []
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true
+    }
+  }
+}
