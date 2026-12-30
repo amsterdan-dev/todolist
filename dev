@@ -59,7 +59,11 @@ case "$cmd" in
     run_pnpm "$@"
     ;;
   prod)
-    run_cmd docker compose --profile prod up --build "$@"
+    if [ "$#" -eq 0 ]; then
+      run_cmd docker compose --profile prod up --build postgres migrate api-prod web-prod
+    else
+      run_cmd docker compose --profile prod up --build "$@"
+    fi
     ;;
   help|-h|--help)
     cat <<'EOF'

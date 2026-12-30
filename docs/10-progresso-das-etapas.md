@@ -6,9 +6,9 @@ Este documento é o **ponto oficial de retomada** entre sessões de trabalho (hu
 
 ## Resumo Rápido para Retomada
 
-- **Fase atual:** Etapa 5 — Docker de Produção, CI/CD, GHCR e Deploy na Railway (próxima; **Etapa 4 / Frontend 100% concluída!**).
-- **Última entrega concluída:** **Subetapa `4.4`** — Home em 3 Partes, Demo `localStorage`, Redact e Selo `staging` (2026-12-30).
-- **Próxima subetapa:** **`5.1` — Dockerfiles de Produção, `--profile prod`, Ruleset e CI**.
+- **Fase atual:** Etapa 5 — Docker de Produção, CI/CD, GHCR e Deploy na Railway (em andamento).
+- **Última entrega concluída:** **Subetapa `5.1`** — Dockerfiles de Produção, `--profile prod`, Ruleset e CI (2026-12-30).
+- **Próxima subetapa:** **`5.2` — CD (`cd.yml` + `promote.yml`), GHCR, Railway e Guia Perfil Curso / Coolify**.
 - **Bloqueios ou pendências:** Nenhum.
 - **Onde conferir escopo e DoD da próxima subetapa:** [08 — UI, Testes e CI/CD](./08-ui-testes-e-ci-cd.md), [ADR-027](./05-adrs/ADR-027-design-e-padroes-codigo-frontend.md) e [ADR-028](./05-adrs/ADR-028-direcao-visual-home-demo-ilustracoes-svg.md).
 
@@ -40,7 +40,7 @@ Este documento é o **ponto oficial de retomada** entre sessões de trabalho (hu
 | **4.2** | Etapa 4 — Frontend | `/sign-in` e `/sign-up` com `Tabs` ilustrados, `/lists` com cards coloridos, seletor de 15 SVGs + 6 cores e transição expandindo SVG na tela | Concluída | 2026-12-30 | #9 / `aula-04-02` |
 | **4.3** | Etapa 4 — Frontend | `/lists/$listId`, tarefas escaneáveis por cor semântica, filtros na URL, `Motion Reorder` (drag + teclado + `aria-live`), `AlertDialog` e `error-messages.ts` | Concluída | 2026-12-30 | #10 / `aula-04-03` |
 | **4.4** | Etapa 4 — Frontend | Home `/` em 3 partes (Header **"Entrar"** + Hero, Demo `localStorage` TTL 7d/limites, Footer), `GET /api/health`, `ENABLE_REDACT`, selo `staging`, testes e validação no build Nitro | Concluída | 2026-12-30 | #11 / `aula-04-04` |
-| **5.1** | Etapa 5 — CI/CD e Deploy | Ruleset `main`, PR template, Dependabot, `docker/{api,web}.Dockerfile`, `--profile prod` local, `pr-title.yml`, `ci.yml` e `mutation.yml` | Pendente | — | — |
+| **5.1** | Etapa 5 — CI/CD e Deploy | Ruleset `main`, PR template, Dependabot, `docker/{api,web}.Dockerfile`, `--profile prod` local, `pr-title.yml`, `ci.yml` e `mutation.yml` | Concluída | 2026-12-30 | #12 / `aula-05-01` |
 | **5.2** | Etapa 5 — CI/CD e Deploy | `cd.yml` (smoke test + GHCR + `staging` sequencial), `promote.yml` (`production`), Railway e guia Perfil Curso (\$0) + Coolify | Pendente | — | — |
 
 ---
@@ -205,6 +205,19 @@ Este documento é o **ponto oficial de retomada** entre sessões de trabalho (hu
 - **Decisões / Ajustes:**
   - `@tanstack/redact@0.5.5` validado com sucesso no build Nitro v3 + TanStack Start + Base UI + Motion, habilitado por padrão com kill-switch `ENABLE_REDACT=false`.
 - **Próximo passo exato:** Executar **Subetapa 5.1** — criar `docker/api.Dockerfile` e `docker/web.Dockerfile` multi-stage (`turbo prune --docker`, usuário não-root `node`, zero `drizzle-kit`/pnpm/`node_modules` finais), ativar `profiles: ["prod"]` em `compose.yaml` validando o stack de produção localmente, e adicionar `.github/ruleset-main.json`, `.github/pull_request_template.md`, `.github/dependabot.yml` e workflows `pr-title.yml`, `ci.yml` e `mutation.yml`.
+
+### Subetapa 5.1 — Dockerfiles de Produção, `--profile prod`, Ruleset e CI (`Concluída` em 2026-12-30)
+- **Entregues:**
+  - `docker/api.Dockerfile`: multi-stage com `turbo prune @todolist/api --docker`, build `tsdown` (`dist/main/server.js` + `dist/db/migrate.js`), `pnpm --prod deploy --legacy` + imagem final `node:24-slim` não-root (`node`), sem `drizzle-kit` e sem `pnpm`.
+  - `docker/web.Dockerfile`: multi-stage com `turbo prune @todolist/web --docker`, build Nitro v3 + `@tanstack/redact` (`ARG ENABLE_REDACT=true`, zero `VITE_*`) + imagem final `node:24-slim` não-root (`node`) contendo apenas `.output/` (zero `node_modules` e zero `pnpm`).
+  - `compose.yaml` (`profiles: ['prod']`): serviços `migrate`, `api-prod` (porta `4001`, healthcheck `/health/ready`) e `web-prod` (porta `4000`, healthcheck `/api/health`) integrados ao atalho `./dev prod` e `dev.ps1`.
+  - Governança Git & CI (`.github/`): `ruleset-main.json` (somente PR + Squash merge + checks obrigatórios), `pull_request_template.md`, `dependabot.yml`, `workflows/pr-title.yml`, `workflows/ci.yml` (Postgres 17 + `pnpm verify` + `pnpm test:int` + build BuildKit das 2 imagens) e `workflows/mutation.yml` (Stryker semanal + relatório HTML).
+- **Validações:**
+  - Smoke test completo do perfil de produção (`docker compose --profile prod up -d --build postgres migrate api-prod web-prod`): `migrate` exit `0`, containers não-root (`node`) sem `drizzle-kit`/`pnpm`/`node_modules` (web), `/health/ready` `200`, `/api/health` `200`, SSR `/` e `/sign-in` com headers de segurança, `/robots.txt`, proxy RPC `POST /rpc/auth/getEnabledProviders` `200` e `docker stop` (`SIGTERM`) retornando exit code `0` em ambos.
+  - `./dev verify`: `10/10` tarefas verdes.
+- **Decisões / Ajustes:**
+  - `api-prod` e `web-prod` expõem portas `4001` e `4000` por padrão (`PROD_API_PORT`/`PROD_WEB_PORT`) para coexistir sem conflito com as portas de dev (`3001`/`3000`), e `./dev prod` inicia diretamente `postgres migrate api-prod web-prod`.
+- **Próximo passo exato:** Executar **Subetapa 5.2** — criar `.github/workflows/cd.yml` (build `linux/amd64` + smoke test completo em container + push GHCR `:<sha>`/`:staging` + redeploy sequencial `api → web` na Railway `staging`) e `.github/workflows/promote.yml` (`docker buildx imagetools create` `:production`/`:latest` sem rebuild + redeploy sequencial na Railway `production`), além do guia final de deploy (Railway Hobby, Perfil Curso \$0 e Coolify).
 
 <!-- Modelo para novas entradas (copiar ao concluir cada subetapa):
 ### Subetapa X.Y — Título (`Concluída` em YYYY-MM-DD)
