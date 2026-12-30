@@ -7,7 +7,7 @@ Este arquivo define as regras invioláveis e os pontos de entrada para qualquer 
 ## 1. Contexto Rápido
 
 - **Projeto:** TodoList fullstack simples em TypeScript end-to-end (Usuários → Listas → Tarefas).
-- **Fase atual:** Etapa 3 em andamento (**Subetapa 3.2 concluída**; próxima: **Subetapa 3.3** — veja [`docs/10-progresso-das-etapas.md`](./docs/10-progresso-das-etapas.md)). Planejamento da v1 aprovado com **28 ADRs**.
+- **Fase atual:** Etapa 3 (Backend) 100% concluída (**Subetapas 1.1 a 3.3 concluídas**; próxima: **Subetapa 4.1** — veja [`docs/10-progresso-das-etapas.md`](./docs/10-progresso-das-etapas.md)). Planejamento da v1 aprovado com **28 ADRs**.
 - **Dois objetivos permanentes:**
   1. Aplicação real em produção, fácil de manter por humanos e agentes.
   2. Base para um curso didático (nível Pleno → Sênior) em 3 ciclos (*Vertical Slice First*).

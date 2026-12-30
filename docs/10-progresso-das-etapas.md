@@ -6,11 +6,11 @@ Este documento é o **ponto oficial de retomada** entre sessões de trabalho (hu
 
 ## Resumo Rápido para Retomada
 
-- **Fase atual:** Etapa 3 — Backend Completo, Hardening e Confiabilidade (`apps/api`) (em andamento).
-- **Última entrega concluída:** **Subetapa `3.2`** — Repositórios Drizzle, Reorder Concorrente e Contract Tests (2026-12-30).
-- **Próxima subetapa:** **`3.3` — OAuth, Segurança, Observabilidade e Seed**.
+- **Fase atual:** Etapa 4 — Frontend Completo, Direção Visual *CSS Awards*, Demo, SVGs 2D e Redact (`apps/web`) (próxima; **Etapa 3 / Backend 100% concluído!**).
+- **Última entrega concluída:** **Subetapa `3.3`** — OAuth, Segurança, Observabilidade e Seed (2026-12-30).
+- **Próxima subetapa:** **`4.1` — Base Visual *CSS Awards*, shadcn Base UI e 15 SVGs 2D**.
 - **Bloqueios ou pendências:** Nenhum.
-- **Onde conferir escopo e DoD da próxima subetapa:** [09 — Padrões de Produção e Engenharia](./09-padroes-de-producao-e-engenharia.md), [ADR-020](./05-adrs/ADR-020-observabilidade-healthchecks-e-graceful-shutdown.md) e [07 — Status, Roadmap e DoD](./07-decisoes-pendentes-e-proximos-passos.md).
+- **Onde conferir escopo e DoD da próxima subetapa:** [08 — UI, Testes e CI/CD](./08-ui-testes-e-ci-cd.md), [ADR-027](./05-adrs/ADR-027-design-e-padroes-codigo-frontend.md) e [ADR-028](./05-adrs/ADR-028-direcao-visual-home-demo-ilustracoes-svg.md).
 
 ---
 
@@ -35,7 +35,7 @@ Este documento é o **ponto oficial de retomada** entre sessões de trabalho (hu
 | **2.2** | Etapa 2 — Fatia E2E | `apps/api/src/main/`, Better Auth e-mail/senha, Proxy Same-Origin e 1ª fatia E2E (`/`, `/sign-in`, `/sign-up`, `/lists`) | Concluída | 2026-12-30 | #4 / `aula-02-02` |
 | **3.1** | Etapa 3 — Backend | Domínio completo (VOs seletivos, `ListIllustration`), casos de uso, Object Calisthenics e cobertura `95%/90%` | Concluída | 2026-12-30 | #5 / `aula-03-01` |
 | **3.2** | Etapa 3 — Backend | Repositórios Drizzle, `DrizzleListOwnershipChecker`, `Reorder` com advisory lock, Contract Tests (`postgres-test`) e teste de `error-codes.md` | Concluída | 2026-12-30 | #6 / `aula-03-02` |
-| **3.3** | Etapa 3 — Backend | OAuth Google/GitHub, rate limit, Pino com redação, `/health` + `/health/ready`, Graceful Shutdown, Scalar `/docs`, `db:seed` e `dependency-cruiser` | Pendente | — | — |
+| **3.3** | Etapa 3 — Backend | OAuth Google/GitHub, rate limit, Pino com redação, `/health` + `/health/ready`, Graceful Shutdown, Scalar `/docs`, `db:seed` e `dependency-cruiser` | Concluída | 2026-12-30 | #7 / `aula-03-03` |
 | **4.1** | Etapa 4 — Frontend | Base visual *CSS Awards*, tema anti-FOUC, shadcn Base UI (`≤ 150` linhas), toast nativo, `WorkspaceDataSource` e **15 SVGs 2D** animados no hover | Pendente | — | — |
 | **4.2** | Etapa 4 — Frontend | `/sign-in` e `/sign-up` com `Tabs` ilustrados, `/lists` com cards coloridos, seletor de 15 SVGs + 6 cores e transição expandindo SVG na tela | Pendente | — | — |
 | **4.3** | Etapa 4 — Frontend | `/lists/$listId`, tarefas escaneáveis por cor semântica, filtros na URL, `Motion Reorder` (drag + teclado + `aria-live`), `AlertDialog` e `error-messages.ts` | Pendente | — | — |
@@ -139,6 +139,20 @@ Este documento é o **ponto oficial de retomada** entre sessões de trabalho (hu
 - **Decisões / Ajustes:**
   - `apps/api/vitest.int.config.ts` usa `fileParallelism: false` para que as suítes compartilhem o banco `postgres-test` em RAM com truncamento limpo sem disputa entre arquivos.
 - **Próximo passo exato:** Executar **Subetapa 3.3** — adicionar `@fastify/rate-limit`, Pino com redação (`redact` + serializer mascarando `code`/`state`/`token` OAuth + `x-request-id` + `pino-pretty` só em dev), `GET /health/ready` (`SELECT 1` timeout 2s → `200`/`503 NOT_READY`), OpenAPI/Scalar em `/docs` (`APP_ENV=development`), `apps/api/src/main/seed.ts` seguro (`auth.api.signUpEmail` + trava anti-prod) e testes de integração de Pino, healthchecks, rate limit e seed idempotente (2x).
+
+### Subetapa 3.3 — OAuth, Segurança, Observabilidade e Seed (`Concluída` em 2026-12-30)
+- **Entregues:**
+  - Observabilidade Pino (`shared/infra/observability/logger.ts` + `logger.spec.ts`): redação `[Redacted]` de headers (`authorization`, `cookie`, `set-cookie`) e payloads (`password`, `token`, `secret`), serializer customizado mascarando query OAuth (`code`, `state`, `token`), `pino-pretty` restrito a `APP_ENV=development`, correlação `x-request-id` validada/propagada e logs silenciados para sondas `/health*`.
+  - Sondas de saúde (`main/plugins/health.plugin.ts`): `GET /health` (liveness) e `GET /health/ready` (`SELECT 1` com timeout de 2s retornando `200` ou `503 NOT_READY`).
+  - Rate limit (`@fastify/rate-limit@11.3.1` em `rpc.plugin.ts`): proteção por IP confiável retornando `429 TOO_MANY_REQUESTS`.
+  - Documentação OpenAPI + Scalar (`@orpc/openapi`, `@orpc/zod/zod4` em `docs.plugin.ts`): `/docs` e `/docs/openapi.json` servidos exclusivamente quando `APP_ENV === 'development'` (`404` em `staging`/`production`).
+  - Seed idempotente e seguro (`main/seed.ts`, `pnpm db:seed`): usa `auth.api.signUpEmail` para gerar hash `scrypt` válido no Better Auth, cria 3 listas coloridas com ilustrações SVG e tarefas demo, e recusa execução se `APP_ENV=production` ou `ALLOW_DB_SEED !== 'true'`.
+- **Validações:**
+  - `./dev verify`: `10/10` tarefas verdes (`vp check` 135 arquivos / 0 erros e 0 warnings, `depcruise` 0 violações, testes unitários de Pino/domínio/usecases/contratos/proxy 100% verdes).
+  - `./dev test:int` (`postgres-test` `tmpfs`): 3 suítes / **11 testes de integração** passando em 2,77s (incluindo `/health`, `/health/ready` 200 e 503, `x-request-id`, `/docs` dev vs prod, rate limit `429`, OAuth `auth.getEnabledProviders`, trava anti-prod do seed e `db:seed` 2x idempotente com login real Better Auth).
+- **Decisões / Ajustes:**
+  - Nenhum desvio de escopo; backend (`apps/api`) 100% concluído e endurecido para produção.
+- **Próximo passo exato:** Executar **Subetapa 4.1** — instalar Tailwind CSS v4, `@base-ui/react`, `motion`, `lucide-react`, `class-variance-authority`, `clsx`, `tailwind-merge`, criar tema híbrido anti-FOUC + paleta vibrante *CSS Awards*, componentes base shadcn Base UI (`≤ 150` linhas/arquivo), toast nativo `@base-ui/react/toast`, `WorkspaceDataSource` e as **15 ilustrações 2D SVG autorais** (`shared/illustrations/`, `≤ 150` linhas cada) com animação no hover.
 
 <!-- Modelo para novas entradas (copiar ao concluir cada subetapa):
 ### Subetapa X.Y — Título (`Concluída` em YYYY-MM-DD)

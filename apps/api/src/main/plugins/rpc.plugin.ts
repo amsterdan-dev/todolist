@@ -1,3 +1,4 @@
+import rateLimit from '@fastify/rate-limit';
 import { onError } from '@orpc/server';
 import { RPCHandler } from '@orpc/server/fastify';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -6,9 +7,13 @@ import type { AppAuth } from '../../shared/infra/auth/better-auth';
 import { handleOrpcError } from '../../shared/infra/http/domain-error.mapper';
 import type { AppRouter } from '../router';
 
+const DEFAULT_RATE_LIMIT_MAX = 120;
+const DEFAULT_RATE_LIMIT_WINDOW = '1 minute';
+
 export interface RpcPluginOptions {
   auth: AppAuth;
   router: AppRouter;
+  rateLimitMax?: number;
 }
 
 function setStringHeader(
@@ -38,6 +43,16 @@ export async function rpcPlugin(
   fastify: FastifyInstance,
   options: RpcPluginOptions,
 ): Promise<void> {
+  await fastify.register(rateLimit, {
+    max: options.rateLimitMax ?? DEFAULT_RATE_LIMIT_MAX,
+    timeWindow: DEFAULT_RATE_LIMIT_WINDOW,
+    errorResponseBuilder: () => ({
+      statusCode: 429,
+      code: 'TOO_MANY_REQUESTS',
+      message: 'Too many requests',
+    }),
+  });
+
   fastify.addContentTypeParser('*', (_request, _payload, done) => {
     done(null);
   });
