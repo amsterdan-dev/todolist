@@ -6,9 +6,9 @@ Este documento é o **ponto oficial de retomada** entre sessões de trabalho (hu
 
 ## Resumo Rápido para Retomada
 
-- **Fase atual:** Etapa 4 — Frontend Completo, Direção Visual *CSS Awards*, Demo, SVGs 2D e Redact (`apps/web`) (em andamento).
-- **Última entrega concluída:** **Subetapa `4.3`** — Tela de Tarefas Escaneáveis, Filtros na URL e `Motion Reorder` (2026-12-30).
-- **Próxima subetapa:** **`4.4` — Home em 3 Partes, Demo `localStorage`, Redact e Selo `staging`**.
+- **Fase atual:** Etapa 5 — Docker de Produção, CI/CD, GHCR e Deploy na Railway (próxima; **Etapa 4 / Frontend 100% concluída!**).
+- **Última entrega concluída:** **Subetapa `4.4`** — Home em 3 Partes, Demo `localStorage`, Redact e Selo `staging` (2026-12-30).
+- **Próxima subetapa:** **`5.1` — Dockerfiles de Produção, `--profile prod`, Ruleset e CI**.
 - **Bloqueios ou pendências:** Nenhum.
 - **Onde conferir escopo e DoD da próxima subetapa:** [08 — UI, Testes e CI/CD](./08-ui-testes-e-ci-cd.md), [ADR-027](./05-adrs/ADR-027-design-e-padroes-codigo-frontend.md) e [ADR-028](./05-adrs/ADR-028-direcao-visual-home-demo-ilustracoes-svg.md).
 
@@ -39,7 +39,7 @@ Este documento é o **ponto oficial de retomada** entre sessões de trabalho (hu
 | **4.1** | Etapa 4 — Frontend | Base visual *CSS Awards*, tema anti-FOUC, shadcn Base UI (`≤ 150` linhas), toast nativo, `WorkspaceDataSource` e **15 SVGs 2D** animados no hover | Concluída | 2026-12-30 | #8 / `aula-04-01` |
 | **4.2** | Etapa 4 — Frontend | `/sign-in` e `/sign-up` com `Tabs` ilustrados, `/lists` com cards coloridos, seletor de 15 SVGs + 6 cores e transição expandindo SVG na tela | Concluída | 2026-12-30 | #9 / `aula-04-02` |
 | **4.3** | Etapa 4 — Frontend | `/lists/$listId`, tarefas escaneáveis por cor semântica, filtros na URL, `Motion Reorder` (drag + teclado + `aria-live`), `AlertDialog` e `error-messages.ts` | Concluída | 2026-12-30 | #10 / `aula-04-03` |
-| **4.4** | Etapa 4 — Frontend | Home `/` em 3 partes (Header **"Entrar"** + Hero, Demo `localStorage` TTL 7d/limites, Footer), `GET /api/health`, `ENABLE_REDACT`, selo `staging`, testes e validação no build Nitro | Pendente | — | — |
+| **4.4** | Etapa 4 — Frontend | Home `/` em 3 partes (Header **"Entrar"** + Hero, Demo `localStorage` TTL 7d/limites, Footer), `GET /api/health`, `ENABLE_REDACT`, selo `staging`, testes e validação no build Nitro | Concluída | 2026-12-30 | #11 / `aula-04-04` |
 | **5.1** | Etapa 5 — CI/CD e Deploy | Ruleset `main`, PR template, Dependabot, `docker/{api,web}.Dockerfile`, `--profile prod` local, `pr-title.yml`, `ci.yml` e `mutation.yml` | Pendente | — | — |
 | **5.2** | Etapa 5 — CI/CD e Deploy | `cd.yml` (smoke test + GHCR + `staging` sequencial), `promote.yml` (`production`), Railway e guia Perfil Curso (\$0) + Coolify | Pendente | — | — |
 
@@ -192,6 +192,19 @@ Este documento é o **ponto oficial de retomada** entre sessões de trabalho (hu
 - **Decisões / Ajustes:**
   - `TasksWorkspace` consome integralmente `useWorkspace()` e recebe `filters`/`onFiltersChange` via props, pronto para rodar tanto em `/lists/$listId` (URL search params) quanto na Demo `localStorage` da Home (estado local).
 - **Próximo passo exato:** Executar **Subetapa 4.4** — construir a Home pública `/` em 3 partes (Header com botão **"Entrar"** + Hero *CSS Awards*, Demo interativa completa em largura reduzida salva em `localStorage` com TTL de 7 dias e limites 5 listas / 20 tarefas, e Footer), selo `staging` + `X-Robots-Tag`/`robots.txt`, headers de segurança HTTP, suporte a `ENABLE_REDACT` e validação no build Nitro standalone.
+
+### Subetapa 4.4 — Home em 3 Partes, Demo `localStorage`, Redact e Selo `staging` (`Concluída` em 2026-12-30)
+- **Entregues:**
+  - Home pública `/` em 3 partes (`features/home/`): `HomeHeader` com botão **"Entrar"** → `/lists`, `HomeHero` editorial vibrante *CSS Awards* com galeria interativa de artes 2D SVG animadas, seção da demonstração por composição (`demoSlot`) e `HomeFooter`.
+  - Demo interativa completa (`features/demo/`): `DemoWorkspaceProvider` implementando `WorkspaceDataSource` em `localStorage` com validação Zod v4, TTL automático de **7 dias**, limites de **5 listas / 20 tarefas por lista**, auto-recuperação de JSON corrompido e botão *Reiniciar*, renderizando as mesmas UIs `ListsWorkspace` (com transição SVG contida) e `TasksWorkspace` dentro do frame reduzido `DemoAppFrame`.
+  - Produção & Homologação (`apps/web`): `APP_ENV` lido via server function SSR em `__root.tsx` (zero `VITE_*`), `StagingBanner` visual em `staging`, `routes/robots[.]txt.ts` (`Disallow: /` em `staging`), `apps/web/src/start.ts` (`requestMiddleware` injetando `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `HSTS` em HTTPS e `X-Robots-Tag: noindex, nofollow` em `staging`), e **`@tanstack/redact@0.5.5`** ativado no Vite com flag de rollback `ENABLE_REDACT=false`.
+  - Correção de governança em `turbo.json`: `//#check` agora depende de `@todolist/contracts#build`, eliminando corrida de limpeza de `dist/` durante lint type-aware paralelo.
+- **Validações:**
+  - `./dev check:fix && ./dev verify`: `10/10` tarefas verdes (0 erros e 0 warnings em 231 arquivos, `depcruise` 0 violações, testes `demo-storage.spec.ts` e `security-headers.spec.ts` 100% verdes).
+  - Build Nitro v3 standalone validado ao vivo (`node apps/web/.output/server/index.mjs`) com `APP_ENV=staging` (confirmando banner, `X-Robots-Tag: noindex, nofollow`, `HSTS`, `X-Frame-Options: DENY`, `/robots.txt`, `/api/health`, SSR da Demo e `SIGTERM` exit `0`) e com `ENABLE_REDACT=true` (`HTTP 200` + `SIGTERM` exit `0`).
+- **Decisões / Ajustes:**
+  - `@tanstack/redact@0.5.5` validado com sucesso no build Nitro v3 + TanStack Start + Base UI + Motion, habilitado por padrão com kill-switch `ENABLE_REDACT=false`.
+- **Próximo passo exato:** Executar **Subetapa 5.1** — criar `docker/api.Dockerfile` e `docker/web.Dockerfile` multi-stage (`turbo prune --docker`, usuário não-root `node`, zero `drizzle-kit`/pnpm/`node_modules` finais), ativar `profiles: ["prod"]` em `compose.yaml` validando o stack de produção localmente, e adicionar `.github/ruleset-main.json`, `.github/pull_request_template.md`, `.github/dependabot.yml` e workflows `pr-title.yml`, `ci.yml` e `mutation.yml`.
 
 <!-- Modelo para novas entradas (copiar ao concluir cada subetapa):
 ### Subetapa X.Y — Título (`Concluída` em YYYY-MM-DD)
