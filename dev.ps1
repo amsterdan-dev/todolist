@@ -42,7 +42,13 @@ switch ($Command) {
     }
   }
   "pnpm" { Invoke-Pnpm $Rest }
-  "prod" { Invoke-Logged "docker" (@("compose", "--profile", "prod", "up", "--build") + $Rest) }
+  "prod" {
+    if ($Rest.Count -eq 0) {
+      Invoke-Logged "docker" @("compose", "--profile", "prod", "up", "--build", "postgres", "migrate", "api-prod", "web-prod")
+    } else {
+      Invoke-Logged "docker" (@("compose", "--profile", "prod", "up", "--build") + $Rest)
+    }
+  }
   { $_ -in @("help", "-h", "--help") } {
     Write-Host @"
 Usage: .\dev.ps1 <command> [args...]

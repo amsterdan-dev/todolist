@@ -122,8 +122,90 @@ services:
     tty: true
     command: bash
 
-  # Local production profile (migrate, api-prod, web-prod) will be added in Sub-stage 5.1
-  # alongside docker/api.Dockerfile and docker/web.Dockerfile.
+  migrate:
+    image: todolist-ts-api:prod-local
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    profiles: ['prod']
+    environment:
+      NODE_ENV: production
+      APP_ENV: ${PROD_APP_ENV:-production}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      DATABASE_URL: ${DATABASE_URL:-postgresql://postgres:docker@postgres:5432/todolist}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: ['node', 'dist/db/migrate.js']
+    restart: 'no'
+
+  api-prod:
+    image: todolist-ts-api:prod-local
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    profiles: ['prod']
+    environment:
+      NODE_ENV: production
+      APP_ENV: ${PROD_APP_ENV:-production}
+      HOST: '::'
+      PORT: 3001
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      DATABASE_URL: ${DATABASE_URL:-postgresql://postgres:docker@postgres:5432/todolist}
+      APP_URL: ${PROD_APP_URL:-http://localhost:4000}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-prod-local-secret-change-me-at-least-32-chars}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+    ports:
+      - '${PROD_API_PORT:-4001}:3001'
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3001/health/ready').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  web-prod:
+    image: todolist-ts-web:prod-local
+    build:
+      context: .
+      dockerfile: docker/web.Dockerfile
+      args:
+        ENABLE_REDACT: ${ENABLE_REDACT:-true}
+    profiles: ['prod']
+    environment:
+      NODE_ENV: production
+      APP_ENV: ${PROD_APP_ENV:-production}
+      HOST: '::'
+      PORT: 3000
+      API_INTERNAL_URL: http://api-prod:3001
+      APP_URL: ${PROD_APP_URL:-http://localhost:4000}
+    ports:
+      - '${PROD_WEB_PORT:-4000}:3000'
+    depends_on:
+      api-prod:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
 volumes:
   root_node_modules:
