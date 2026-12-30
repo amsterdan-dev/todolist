@@ -7,8 +7,8 @@ Este documento é o **ponto oficial de retomada** entre sessões de trabalho (hu
 ## Resumo Rápido para Retomada
 
 - **Fase atual:** Etapa 4 — Frontend Completo, Direção Visual *CSS Awards*, Demo, SVGs 2D e Redact (`apps/web`) (em andamento).
-- **Última entrega concluída:** **Subetapa `4.2`** — Auth com `Tabs`, Tela de Listas e Transição Fullscreen do SVG (2026-12-30).
-- **Próxima subetapa:** **`4.3` — Tela de Tarefas Escaneáveis, Filtros na URL e `Motion Reorder`**.
+- **Última entrega concluída:** **Subetapa `4.3`** — Tela de Tarefas Escaneáveis, Filtros na URL e `Motion Reorder` (2026-12-30).
+- **Próxima subetapa:** **`4.4` — Home em 3 Partes, Demo `localStorage`, Redact e Selo `staging`**.
 - **Bloqueios ou pendências:** Nenhum.
 - **Onde conferir escopo e DoD da próxima subetapa:** [08 — UI, Testes e CI/CD](./08-ui-testes-e-ci-cd.md), [ADR-027](./05-adrs/ADR-027-design-e-padroes-codigo-frontend.md) e [ADR-028](./05-adrs/ADR-028-direcao-visual-home-demo-ilustracoes-svg.md).
 
@@ -38,7 +38,7 @@ Este documento é o **ponto oficial de retomada** entre sessões de trabalho (hu
 | **3.3** | Etapa 3 — Backend | OAuth Google/GitHub, rate limit, Pino com redação, `/health` + `/health/ready`, Graceful Shutdown, Scalar `/docs`, `db:seed` e `dependency-cruiser` | Concluída | 2026-12-30 | #7 / `aula-03-03` |
 | **4.1** | Etapa 4 — Frontend | Base visual *CSS Awards*, tema anti-FOUC, shadcn Base UI (`≤ 150` linhas), toast nativo, `WorkspaceDataSource` e **15 SVGs 2D** animados no hover | Concluída | 2026-12-30 | #8 / `aula-04-01` |
 | **4.2** | Etapa 4 — Frontend | `/sign-in` e `/sign-up` com `Tabs` ilustrados, `/lists` com cards coloridos, seletor de 15 SVGs + 6 cores e transição expandindo SVG na tela | Concluída | 2026-12-30 | #9 / `aula-04-02` |
-| **4.3** | Etapa 4 — Frontend | `/lists/$listId`, tarefas escaneáveis por cor semântica, filtros na URL, `Motion Reorder` (drag + teclado + `aria-live`), `AlertDialog` e `error-messages.ts` | Pendente | — | — |
+| **4.3** | Etapa 4 — Frontend | `/lists/$listId`, tarefas escaneáveis por cor semântica, filtros na URL, `Motion Reorder` (drag + teclado + `aria-live`), `AlertDialog` e `error-messages.ts` | Concluída | 2026-12-30 | #10 / `aula-04-03` |
 | **4.4** | Etapa 4 — Frontend | Home `/` em 3 partes (Header **"Entrar"** + Hero, Demo `localStorage` TTL 7d/limites, Footer), `GET /api/health`, `ENABLE_REDACT`, selo `staging`, testes e validação no build Nitro | Pendente | — | — |
 | **5.1** | Etapa 5 — CI/CD e Deploy | Ruleset `main`, PR template, Dependabot, `docker/{api,web}.Dockerfile`, `--profile prod` local, `pr-title.yml`, `ci.yml` e `mutation.yml` | Pendente | — | — |
 | **5.2** | Etapa 5 — CI/CD e Deploy | `cd.yml` (smoke test + GHCR + `staging` sequencial), `promote.yml` (`production`), Railway e guia Perfil Curso (\$0) + Coolify | Pendente | — | — |
@@ -179,6 +179,19 @@ Este documento é o **ponto oficial de retomada** entre sessões de trabalho (hu
 - **Decisões / Ajustes:**
   - Estruturado `routes/lists.tsx` como layout autenticado com `<WorkspaceProvider source={orpcWorkspaceSource}>` e sub-rotas `routes/lists/index.tsx` e `routes/lists/$listId.tsx`, permitindo reutilizar `ListsWorkspace` integralmente na Demo da Home (Subetapa 4.4).
 - **Próximo passo exato:** Executar **Subetapa 4.3** — construir a experiência completa de `/lists/$listId` com tarefas escaneáveis por cor semântica (sem cor/imagem de card na tarefa), filtros sincronizados na URL, `Motion Reorder` com drag handle bloqueado quando filtros estão ativos + controles de teclado + `aria-live`, e ações de edição/exclusão com `Sheet` mobile.
+
+### Subetapa 4.3 — Tela de Tarefas Escaneáveis, Filtros na URL e `Motion Reorder` (`Concluída` em 2026-12-30)
+- **Entregues:**
+  - Rota `/lists/$listId` (`routes/lists/$listId.tsx`) com `validateSearch` (Zod v4) sincronizando filtros de `status` e `priority` na URL.
+  - Tela de tarefas (`features/tasks/`): `TasksHeader` com arte SVG 2D e cor da lista ativa + drawer responsivo `ListSwitcherSheet` (shadcn Base UI `Sheet`, sem `sidebar.tsx`) + `DeleteActiveListDialog` redirecionando para `/lists` ao excluir a lista aberta.
+  - Tarefas sem cor de card nem imagem própria (`TaskItem` + `TaskBadges`), exibindo pílulas semânticas AA de `status` (Pendente/Concluída), `priority` (Baixa/Média/Alta) e `dueDate` civil (`overdue` / `today` / `upcoming`), além de `TaskFormDialog` (`<Field>` + `role="radiogroup"`) e `DeleteTaskDialog` (`AlertDialog`).
+  - `Motion Reorder` com drag handle dedicado (`useDragControls`, `dragListener={false}`, `touch-action: none`) disparando mutação apenas em `onDragEnd` quando a ordem muda, bloqueio explícito de reordenação quando filtros estão ativos (`TaskFilterBar` com aviso + botão "Limpar filtros") e botões de teclado (*Mover para cima/baixo*) com anúncios em `aria-live="polite"`.
+- **Validações:**
+  - `./dev check:fix` (0 erros e 0 warnings em 215 arquivos, todos respeitando limites `≤ 150` linhas/arquivo e `≤ 80`/`40` linhas/função).
+  - `./dev verify`: `10/10` tarefas verdes (`depcruise` 0 violações, testes `task-helpers.spec.ts` cobrindo filtros, `dueDate` e reordenação, build Nitro v3 verde).
+- **Decisões / Ajustes:**
+  - `TasksWorkspace` consome integralmente `useWorkspace()` e recebe `filters`/`onFiltersChange` via props, pronto para rodar tanto em `/lists/$listId` (URL search params) quanto na Demo `localStorage` da Home (estado local).
+- **Próximo passo exato:** Executar **Subetapa 4.4** — construir a Home pública `/` em 3 partes (Header com botão **"Entrar"** + Hero *CSS Awards*, Demo interativa completa em largura reduzida salva em `localStorage` com TTL de 7 dias e limites 5 listas / 20 tarefas, e Footer), selo `staging` + `X-Robots-Tag`/`robots.txt`, headers de segurança HTTP, suporte a `ENABLE_REDACT` e validação no build Nitro standalone.
 
 <!-- Modelo para novas entradas (copiar ao concluir cada subetapa):
 ### Subetapa X.Y — Título (`Concluída` em YYYY-MM-DD)

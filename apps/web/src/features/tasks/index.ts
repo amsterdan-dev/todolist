@@ -1,2 +1,3 @@
-export { TasksPanel } from './components/tasks-panel';
-export type { TasksPanelProps } from './components/tasks-panel';
+export { TasksWorkspace } from './components/tasks-workspace';
+export type { TasksWorkspaceProps } from './components/tasks-workspace';
+export type { TaskFilters } from './lib/task-helpers';
