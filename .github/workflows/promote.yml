@@ -58,10 +58,13 @@ jobs:
             "${WEB_IMG}:${SOURCE_TAG}"
 
       - name: Sequential Railway Production redeploy (api -> web)
-        if: ${{ secrets.RAILWAY_PRODUCTION_TOKEN != '' }}
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_PRODUCTION_TOKEN }}
         run: |
+          if [ -z "${RAILWAY_TOKEN:-}" ]; then
+            echo "RAILWAY_PRODUCTION_TOKEN not configured — skipping Railway redeploy (GHCR images retagged)."
+            exit 0
+          fi
           npm install -g @railway/cli
           chmod +x .github/scripts/railway-sequential-redeploy.sh
           .github/scripts/railway-sequential-redeploy.sh
