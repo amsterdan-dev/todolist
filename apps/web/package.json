@@ -4,13 +4,28 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node -e \"process.stdout.write('@todolist/web placeholder ready (Sub-stage 1.2 will add TanStack Start)\\n'); setInterval(() => {}, 60000);\"",
-    "build": "node -e \"process.stdout.write('@todolist/web build placeholder\\n')\"",
-    "test": "node -e \"process.stdout.write('@todolist/web test placeholder\\n')\"",
-    "arch": "node -e \"process.stdout.write('@todolist/web arch placeholder\\n')\"",
+    "dev": "vp dev --host :: --port 3000",
+    "build": "vp build",
+    "test": "vp test run",
+    "arch": "depcruise src --config .dependency-cruiser.cjs",
     "ui:add": "pnpm dlx shadcn@latest add"
   },
+  "dependencies": {
+    "@tanstack/react-router": "^1.172.1",
+    "@tanstack/react-start": "^1.170.3",
+    "@todolist/contracts": "workspace:*",
+    "nitro": "^3.0.26122300",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
   "devDependencies": {
-    "@todolist/tsconfig": "workspace:*"
+    "@todolist/tsconfig": "workspace:*",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "dependency-cruiser": "^18.9.1",
+    "typescript": "^7.1.2",
+    "vite-plus": "^1.12.0"
   }
 }

@@ -12,6 +12,7 @@ RUN apt-get update \
     curl \
     git \
     openssh-client \
+    procps \
   && rm -rf /var/lib/apt/lists/*
 
 RUN npm install -g "pnpm@${PNPM_VERSION}"

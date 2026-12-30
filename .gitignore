@@ -11,6 +11,7 @@ dist/
 *.tsbuildinfo
 coverage/
 reports/
+.stryker-tmp/
 
 # Environment
 .env

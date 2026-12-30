@@ -1,0 +1,4 @@
+{
+  "extends": "@todolist/tsconfig/base.json",
+  "include": ["src", "tsdown.config.ts"]
+}

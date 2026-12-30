@@ -1,0 +1,4 @@
+{
+  "extends": "@todolist/tsconfig/node.json",
+  "include": ["src", "tsdown.config.ts", "vitest.config.ts"]
+}

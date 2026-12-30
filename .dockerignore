@@ -13,6 +13,7 @@ node_modules
 **/.tanstack
 coverage
 reports
+**/.stryker-tmp
 .env
 .env.*
 !.env.example

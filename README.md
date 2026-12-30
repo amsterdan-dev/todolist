@@ -1,6 +1,6 @@
 # TodoList Fullstack (TypeScript)
 
-> **Status do projeto:** Em implementação — **Etapa 1** (Subetapa `1.1` concluída; próxima: `1.2`). Acompanhe o progresso em [`docs/10-progresso-das-etapas.md`](./docs/10-progresso-das-etapas.md).
+> **Status do projeto:** Em implementação — **Etapa 1 concluída** (`1.1` e `1.2` prontas; próxima: `2.1`). Acompanhe o progresso em [`docs/10-progresso-das-etapas.md`](./docs/10-progresso-das-etapas.md).
 
 Aplicação fullstack de gerenciamento de listas de tarefas construída com **TypeScript end-to-end**, desenhada para ser **intencionalmente simples**, pronta para **produção** e estruturada como **material base para um curso didático** para futuros desenvolvedores.
 

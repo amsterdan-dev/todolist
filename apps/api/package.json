@@ -4,13 +4,31 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node -e \"process.stdout.write('@todolist/api placeholder ready (Sub-stage 1.2 will add Fastify)\\n'); setInterval(() => {}, 60000);\"",
-    "build": "node -e \"process.stdout.write('@todolist/api build placeholder\\n')\"",
-    "test": "node -e \"process.stdout.write('@todolist/api test placeholder\\n')\"",
-    "test:int": "node -e \"process.stdout.write('@todolist/api test:int placeholder\\n')\"",
-    "arch": "node -e \"process.stdout.write('@todolist/api arch placeholder\\n')\""
+    "dev": "tsx watch src/main/server.ts",
+    "build": "tsdown",
+    "test": "vp test run --coverage",
+    "test:int": "vp test run --passWithNoTests --include '**/*.int-spec.ts'",
+    "test:mutation": "stryker run",
+    "arch": "depcruise src --config .dependency-cruiser.cjs"
+  },
+  "dependencies": {
+    "@todolist/contracts": "workspace:*",
+    "fastify": "^5.12.10",
+    "pino": "^10.4.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@todolist/tsconfig": "workspace:*"
+    "@stryker-mutator/core": "^10.3.0",
+    "@stryker-mutator/typescript-checker": "^10.3.0",
+    "@stryker-mutator/vitest-runner": "^10.3.0",
+    "@todolist/tsconfig": "workspace:*",
+    "@types/node": "^24.19.5",
+    "@vitest/coverage-v8": "^5.1.2",
+    "dependency-cruiser": "^18.9.1",
+    "pino-pretty": "^13.2.0",
+    "tsdown": "^0.23.13",
+    "tsx": "^4.23.18",
+    "typescript": "^7.1.2",
+    "vite-plus": "^1.12.0"
   }
 }
