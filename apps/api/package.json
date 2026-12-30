@@ -7,7 +7,7 @@
     "dev": "tsx watch src/main/server.ts",
     "build": "tsdown",
     "test": "vp test run --coverage",
-    "test:int": "vp test run --passWithNoTests --include '**/*.int-spec.ts'",
+    "test:int": "vp test run --config vitest.int.config.ts",
     "test:mutation": "stryker run",
     "arch": "depcruise src --config .dependency-cruiser.cjs",
     "db:generate": "drizzle-kit generate",

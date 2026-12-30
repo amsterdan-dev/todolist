@@ -7,10 +7,10 @@ Este documento é o **ponto oficial de retomada** entre sessões de trabalho (hu
 ## Resumo Rápido para Retomada
 
 - **Fase atual:** Etapa 3 — Backend Completo, Hardening e Confiabilidade (`apps/api`) (em andamento).
-- **Última entrega concluída:** **Subetapa `3.1`** — Domínio, Value Objects e Casos de Uso (2026-12-30).
-- **Próxima subetapa:** **`3.2` — Repositórios Drizzle, Reorder Concorrente e Contract Tests**.
+- **Última entrega concluída:** **Subetapa `3.2`** — Repositórios Drizzle, Reorder Concorrente e Contract Tests (2026-12-30).
+- **Próxima subetapa:** **`3.3` — OAuth, Segurança, Observabilidade e Seed**.
 - **Bloqueios ou pendências:** Nenhum.
-- **Onde conferir escopo e DoD da próxima subetapa:** [08 — UI, Testes e CI/CD](./08-ui-testes-e-ci-cd.md), [ADR-021](./05-adrs/ADR-021-contratos-repositorio-catalogo-erros-e-cobertura-seletiva.md) e [07 — Status, Roadmap e DoD](./07-decisoes-pendentes-e-proximos-passos.md).
+- **Onde conferir escopo e DoD da próxima subetapa:** [09 — Padrões de Produção e Engenharia](./09-padroes-de-producao-e-engenharia.md), [ADR-020](./05-adrs/ADR-020-observabilidade-healthchecks-e-graceful-shutdown.md) e [07 — Status, Roadmap e DoD](./07-decisoes-pendentes-e-proximos-passos.md).
 
 ---
 
@@ -34,7 +34,7 @@ Este documento é o **ponto oficial de retomada** entre sessões de trabalho (hu
 | **2.1** | Etapa 2 — Fatia E2E | `packages/contracts` (12 procedures + Zod v4 + `illustration`), schema Drizzle, migrations e `migrate.ts` | Concluída | 2026-12-30 | #3 / `aula-02-01` |
 | **2.2** | Etapa 2 — Fatia E2E | `apps/api/src/main/`, Better Auth e-mail/senha, Proxy Same-Origin e 1ª fatia E2E (`/`, `/sign-in`, `/sign-up`, `/lists`) | Concluída | 2026-12-30 | #4 / `aula-02-02` |
 | **3.1** | Etapa 3 — Backend | Domínio completo (VOs seletivos, `ListIllustration`), casos de uso, Object Calisthenics e cobertura `95%/90%` | Concluída | 2026-12-30 | #5 / `aula-03-01` |
-| **3.2** | Etapa 3 — Backend | Repositórios Drizzle, `DrizzleListOwnershipChecker`, `Reorder` com advisory lock, Contract Tests (`postgres-test`) e teste de `error-codes.md` | Pendente | — | — |
+| **3.2** | Etapa 3 — Backend | Repositórios Drizzle, `DrizzleListOwnershipChecker`, `Reorder` com advisory lock, Contract Tests (`postgres-test`) e teste de `error-codes.md` | Concluída | 2026-12-30 | #6 / `aula-03-02` |
 | **3.3** | Etapa 3 — Backend | OAuth Google/GitHub, rate limit, Pino com redação, `/health` + `/health/ready`, Graceful Shutdown, Scalar `/docs`, `db:seed` e `dependency-cruiser` | Pendente | — | — |
 | **4.1** | Etapa 4 — Frontend | Base visual *CSS Awards*, tema anti-FOUC, shadcn Base UI (`≤ 150` linhas), toast nativo, `WorkspaceDataSource` e **15 SVGs 2D** animados no hover | Pendente | — | — |
 | **4.2** | Etapa 4 — Frontend | `/sign-in` e `/sign-up` com `Tabs` ilustrados, `/lists` com cards coloridos, seletor de 15 SVGs + 6 cores e transição expandindo SVG na tela | Pendente | — | — |
@@ -126,6 +126,19 @@ Este documento é o **ponto oficial de retomada** entre sessões de trabalho (hu
 - **Decisões / Ajustes:**
   - Em `apps/api/.dependency-cruiser.cjs`, liberado o uso de `__tests__/*.builder.ts` apenas em arquivos de teste (`*.spec.ts`, `*.int-spec.ts`, `*.contract.ts`) dentro de `domain/` e `app/`, mantendo produção 100% isolada.
 - **Próximo passo exato:** Executar **Subetapa 3.2** — criar *Repository Contract Tests* (`lists-repository.contract.ts` com `seedTask` e `tasks-repository.contract.ts`) executando no fake *in-memory* e em `postgres-test`, teste de concorrência real no `Reorder` sob `pg_advisory_xact_lock`, e teste automatizado de sincronia 1:1 das Seções 1–3 de `docs/error-codes.md` (15 erros de domínio).
+
+### Subetapa 3.2 — Repositórios Drizzle, Reorder Concorrente e Contract Tests (`Concluída` em 2026-12-30)
+- **Entregues:**
+  - *Repository Contract Tests* (`lists-repository.contract.ts` com `seedTask` para contadores `ListSummary` e `tasks-repository.contract.ts` validando filtros, ownership e mapeamento FK `23503` → `ListNotFoundError`).
+  - Fakes *in-memory* (`InMemoryListsRepositoryFake` e `InMemoryTasksRepositoryFake`) e execução dos Contract Tests em unidade (`*.spec.ts`) e em PostgreSQL real `postgres-test` (`*.int-spec.ts` + `vitest.int.config.ts` + `test-db.helper.ts`).
+  - Testes reais de concorrência (`Promise.all` x 8 em `createAtEnd` + `reorder` concorrente sob `pg_advisory_xact_lock`) e `ON DELETE CASCADE` em `postgres-test`.
+  - Teste automatizado de sincronia 1:1 do catálogo vivo (`error-catalog.spec.ts`), validando os **15 erros de domínio** (`*.error.ts`) contra `@todolist/contracts` e Seções 1–3 de `docs/error-codes.md`, mais mapeamento de `ValidationError` → `VALIDATION_FAILED`.
+- **Validações:**
+  - `./dev verify`: `10/10` tarefas verdes (`vp check` 129 arquivos / 0 erros e 0 warnings, `depcruise` 0 violações, testes unitários + Contract Tests em fakes + catálogo vivo de erros 100% verdes).
+  - `./dev test:int` no `postgres-test` (`tmpfs`): 2 suítes / 7 testes de integração (Contract Tests Drizzle + concorrência `pg_advisory_xact_lock` + cascade) passando em **1,34s**.
+- **Decisões / Ajustes:**
+  - `apps/api/vitest.int.config.ts` usa `fileParallelism: false` para que as suítes compartilhem o banco `postgres-test` em RAM com truncamento limpo sem disputa entre arquivos.
+- **Próximo passo exato:** Executar **Subetapa 3.3** — adicionar `@fastify/rate-limit`, Pino com redação (`redact` + serializer mascarando `code`/`state`/`token` OAuth + `x-request-id` + `pino-pretty` só em dev), `GET /health/ready` (`SELECT 1` timeout 2s → `200`/`503 NOT_READY`), OpenAPI/Scalar em `/docs` (`APP_ENV=development`), `apps/api/src/main/seed.ts` seguro (`auth.api.signUpEmail` + trava anti-prod) e testes de integração de Pino, healthchecks, rate limit e seed idempotente (2x).
 
 <!-- Modelo para novas entradas (copiar ao concluir cada subetapa):
 ### Subetapa X.Y — Título (`Concluída` em YYYY-MM-DD)
