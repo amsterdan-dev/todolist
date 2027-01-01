@@ -1,0 +1,43 @@
+{
+  "name": "todolist",
+  "build": {
+    "dockerfile": "../docker/dev.Dockerfile",
+    "context": "..",
+    "target": "workspace"
+  },
+  "workspaceFolder": "/workspace",
+  "workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind,consistency=cached",
+  "remoteUser": "dev",
+  "runArgs": ["--init"],
+  "mounts": [
+    "source=todolist_go_pkg_mod,target=/go/pkg/mod,type=volume",
+    "source=todolist_go_build_cache,target=/home/dev/.cache/go-build,type=volume",
+    "source=todolist_golangci_lint_cache,target=/home/dev/.cache/golangci-lint,type=volume",
+    "source=todolist_pnpm_store,target=/pnpm-store,type=volume",
+    "source=todolist_web_node_modules,target=/workspace/apps/web/node_modules,type=volume"
+  ],
+  "containerEnv": {
+    "APP_ENV": "development",
+    "NODE_OPTIONS": "--max-old-space-size=2048",
+    "FIREBASE_PROJECT_ID": "demo-todolist",
+    "FIREBASE_AUTH_EMULATOR_HOST": "firebase-auth:9099",
+    "DATABASE_URL": "postgres://todolist:todolist@postgres:5432/todolist?sslmode=disable",
+    "DATABASE_DIRECT_URL": "postgres://todolist:todolist@postgres:5432/todolist?sslmode=disable",
+    "APP_URL": "http://localhost:3000"
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "golang.go",
+        "oxc.oxc-vscode",
+        "bradlc.vscode-tailwindcss",
+        "tamasfe.even-better-toml"
+      ],
+      "settings": {
+        "go.useLanguageServer": true,
+        "go.lintTool": "golangci-lint",
+        "go.formatTool": "gofmt"
+      }
+    }
+  }
+}

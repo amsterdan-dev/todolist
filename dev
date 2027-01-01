@@ -1,0 +1,255 @@
+#!/usr/bin/env sh
+set -eu
+
+IN_CONTAINER=0
+if [ -f "/.dockerenv" ]; then
+  IN_CONTAINER=1
+fi
+
+run_in_cli() {
+  if [ "$IN_CONTAINER" -eq 1 ]; then
+    sh -eu -c "$1"
+  else
+    docker compose --profile tools run --rm cli sh -eu -c "$1"
+  fi
+}
+
+run_in_cli_interactive() {
+  if [ "$IN_CONTAINER" -eq 1 ]; then
+    exec bash
+  else
+    docker compose --profile tools run --rm -it cli bash
+  fi
+}
+
+require_host_docker() {
+  if [ "$IN_CONTAINER" -eq 1 ]; then
+    echo "You are inside the Dev Container (/.dockerenv detected)."
+    echo "Run '$1' on the host machine to manage Docker Compose services."
+    echo "Active URLs (when started on host): Web http://localhost:3000 | API http://localhost:3001 | Emulator http://localhost:9099"
+    exit 0
+  fi
+}
+
+CMD="${1:-help}"
+if [ "$#" -gt 0 ]; then
+  shift
+fi
+
+case "$CMD" in
+  up)
+    require_host_docker "./dev up"
+    exec docker compose up --build "$@"
+    ;;
+  up:d)
+    require_host_docker "./dev up:d"
+    exec docker compose up -d --build "$@"
+    ;;
+  down)
+    require_host_docker "./dev down"
+    exec docker compose down "$@"
+    ;;
+  logs)
+    require_host_docker "./dev logs"
+    exec docker compose logs -f "$@"
+    ;;
+  ps)
+    require_host_docker "./dev ps"
+    exec docker compose ps "$@"
+    ;;
+  shell)
+    run_in_cli_interactive
+    ;;
+  prod)
+    require_host_docker "./dev prod"
+    exec docker compose --profile prod up --build postgres firebase-auth migrate api-prod web-prod "$@"
+    ;;
+  check)
+    run_in_cli '
+      cd /workspace/apps/api && GOWORK=off golangci-lint fmt --diff && GOWORK=off golangci-lint run
+      cd /workspace/apps/web && pnpm exec vp check && pnpm run check:arch
+    '
+    ;;
+  check:fix)
+    run_in_cli '
+      cd /workspace/apps/api && GOWORK=off golangci-lint fmt && GOWORK=off golangci-lint run --fix
+      cd /workspace/apps/web && pnpm exec vp check --fix
+    '
+    ;;
+  build)
+    run_in_cli '
+      cd /workspace/apps/api && GOWORK=off CGO_ENABLED=0 go build -o /tmp/api-check ./cmd/api
+      cd /workspace/apps/web && pnpm run build
+    '
+    ;;
+  test)
+    run_in_cli '
+      cd /workspace/apps/api && GOWORK=off go test -race -count=1 ./...
+      cd /workspace/apps/web && pnpm run test
+    '
+    ;;
+  test:cov)
+    run_in_cli '
+      cd /workspace/apps/api && ./scripts/check-coverage.sh
+      cd /workspace/apps/web && pnpm run test:cov
+    '
+    ;;
+  test:api)
+    run_in_cli 'cd /workspace/apps/api && ./scripts/check-coverage.sh'
+    ;;
+  test:web)
+    run_in_cli 'cd /workspace/apps/web && pnpm run test:cov'
+    ;;
+  test:web:watch)
+    if [ "$IN_CONTAINER" -eq 1 ]; then
+      cd /workspace/apps/web && exec pnpm exec vp test --watch
+    else
+      exec docker compose --profile tools run --rm -it cli sh -eu -c 'cd /workspace/apps/web && pnpm exec vp test --watch'
+    fi
+    ;;
+  test:int)
+    require_host_docker "./dev test:int"
+    exec docker compose -f compose.yaml -f compose.test.yaml run --rm cli-test \
+      sh -eu -c 'cd /workspace/apps/api && GOWORK=off go test -race -tags=integration -p 1 -count=1 -v ./...'
+    ;;
+  test:ssr)
+    run_in_cli 'cd /workspace/apps/web && pnpm run build && pnpm run test:ssr'
+    ;;
+  test:fuzz)
+    run_in_cli 'cd /workspace/apps/api && ./scripts/run-fuzz.sh 5s'
+    ;;
+  test:mutate)
+    run_in_cli '
+      cd /workspace/apps/api && ./scripts/run-gremlins-diff.sh origin/main
+      cd /workspace/apps/web && NODE_OPTIONS=--max-old-space-size=2048 pnpm run test:mutate
+    '
+    ;;
+  test:mutate:full)
+    run_in_cli '
+      cd /workspace/apps/api && GOWORK=off gremlins unleash --schemata
+      cd /workspace/apps/web && NODE_OPTIONS=--max-old-space-size=2048 pnpm run test:mutate:full
+    '
+    ;;
+  test:mutate:api)
+    EXTRA="$*"
+    run_in_cli "cd /workspace/apps/api && GOWORK=off gremlins unleash --schemata ${EXTRA}"
+    ;;
+  test:mutate:web)
+    if [ "$#" -gt 0 ]; then
+      TARGET="$1"
+      run_in_cli "cd /workspace/apps/web && NODE_OPTIONS=--max-old-space-size=2048 pnpm exec stryker run --incremental -m '${TARGET}'"
+    else
+      run_in_cli 'cd /workspace/apps/web && NODE_OPTIONS=--max-old-space-size=2048 pnpm run test:mutate'
+    fi
+    ;;
+  sqlc)
+    run_in_cli 'cd /workspace/apps/api && sqlc generate'
+    ;;
+  openapi:gen)
+    run_in_cli '
+      cd /workspace/apps/api && GOWORK=off go run ./cmd/api --export-openapi /workspace/contracts/openapi.json
+      cd /workspace/apps/web && pnpm run openapi:gen
+    '
+    ;;
+  db:add)
+    if [ "$#" -lt 1 ]; then
+      echo "Usage: ./dev db:add <migration_name>" >&2
+      exit 1
+    fi
+    NAME="$1"
+    TS="$(date -u +%Y%m%d%H%M%S)"
+    FILE="apps/api/db/migrations/${TS}_${NAME}.sql"
+    mkdir -p apps/api/db/migrations
+    printf '%s\n' "-- +goose Up" "" "-- +goose Down" "" > "$FILE"
+    echo "Created ${FILE}"
+    ;;
+  db:migrate)
+    run_in_cli 'cd /workspace/apps/api && GOWORK=off go run ./cmd/api --migrate'
+    ;;
+  db:seed)
+    run_in_cli 'cd /workspace/apps/api && GOWORK=off go run ./cmd/api --seed'
+    ;;
+  ui:add)
+    if [ "$#" -lt 1 ]; then
+      echo "Usage: ./dev ui:add <component...>" >&2
+      exit 1
+    fi
+    COMPS="$*"
+    run_in_cli "cd /workspace/apps/web && pnpm dlx shadcn@latest add ${COMPS}"
+    ;;
+  verify)
+    run_in_cli '
+      cd /workspace/apps/api
+      GOWORK=off golangci-lint fmt --diff
+      GOWORK=off golangci-lint run
+      sqlc generate
+      git -C /workspace diff --exit-code apps/api/internal/features/
+      GOWORK=off go run ./cmd/api --export-openapi /workspace/contracts/openapi.json
+      git -C /workspace diff --exit-code contracts/openapi.json
+      ./scripts/check-coverage.sh
+      ./scripts/run-fuzz.sh 5s
+      cd /workspace/apps/web
+      pnpm exec vp check
+      pnpm run check:arch
+      pnpm run openapi:gen
+      git -C /workspace diff --exit-code apps/web/src/shared/api/gen/
+      pnpm run test:cov
+      pnpm run build
+      pnpm run test:ssr
+    '
+    if [ "$IN_CONTAINER" -eq 0 ]; then
+      docker compose -f compose.yaml -f compose.test.yaml run --rm cli-test \
+        sh -eu -c 'cd /workspace/apps/api && GOWORK=off go test -race -tags=integration -p 1 -count=1 ./...'
+    fi
+    run_in_cli '
+      cd /workspace/apps/api && ./scripts/run-gremlins-diff.sh origin/main
+      cd /workspace/apps/web && NODE_OPTIONS=--max-old-space-size=2048 pnpm run test:mutate
+    '
+    ;;
+  help|--help|-h)
+    cat <<'EOF'
+TodoList Docker-First CLI (./dev)
+
+Environment:
+  up                Start dev stack (postgres, firebase-auth, api, web)
+  up:d              Start dev stack in background
+  down              Stop and remove containers
+  logs [svc]        Follow container logs
+  ps                List running containers
+  shell             Open interactive bash inside workspace container
+  prod              Build and run local production images (ports 4000/4001)
+
+Quality & Build:
+  check             Run Go (golangci-lint v2) and Web (vp check + check:arch)
+  check:fix         Auto-fix formatting/lint issues
+  build             Build Go API binary and Web Nitro bundle
+  verify            Full pre-PR gate (lint, sqlc, OpenAPI, cov, fuzz, int, ssr, mutate)
+
+Tests & Mutation:
+  test              Fast TDD unit + UI test loop (<10s)
+  test:cov          Coverage gates (Go check-coverage.sh + Web v8 perFile)
+  test:api          Go unit tests + coverage gate
+  test:web          Web unit + UI tests + coverage gate
+  test:web:watch    Interactive Vitest watch mode
+  test:int          Go integration tests (postgres-test tmpfs + Firebase Emulator)
+  test:ssr          Build Nitro bundle and run SSR standalone smoke tests
+  test:fuzz         Run Go native fuzzing smoke (5s per target)
+  test:mutate       Fast pre-PR mutation testing (Gremlins diff + StrykerJS incremental)
+  test:mutate:full  Full clean mutation testing (Gremlins --schemata + StrykerJS --force)
+  test:mutate:api   Focused Gremlins run (pass extra args)
+  test:mutate:web   Focused StrykerJS run (optional file glob)
+
+Contracts, DB & UI:
+  sqlc              Regenerate isolated sqlc packages
+  openapi:gen       Export contracts/openapi.json and regenerate Web SDK
+  db:add <name>     Create timestamped Goose SQL migration
+  db:migrate        Run Goose migrations (--migrate)
+  db:seed           Run deterministic local seed (--seed)
+  ui:add <comp>     Add shadcn/ui Base UI component
+EOF
+    ;;
+  *)
+    echo "Unknown command: $CMD (run './dev help')" >&2
+    exit 1
+    ;;
+esac

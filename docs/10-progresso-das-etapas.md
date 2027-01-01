@@ -6,11 +6,11 @@ Este documento é o **ponto oficial de retomada** entre sessões de trabalho (hu
 
 ## Resumo Rápido para Retomada
 
-- **Fase atual:** Etapa 0 — Planejamento Completo da v1 (**Go 1.27 + Chi v5 + Huma v2 + `pgx`/`sqlc`/`goose` + Firebase Auth + 2 Projetos Neon + Google Cloud Run + TanStack Start / Node 26 LTS**) auditado em **4 rodadas** (Clean Arch + DDD **`9,8/10`**; Testes + Mutação **`9,7/10`**; Segurança Red-Team **`9,7/10`**; SRE Dia 2 **`9,7/10`**; DX/Dimensionamento **`9,8/10`**) e concluído; pronto para iniciar a **Etapa 1**.
-- **Última entrega concluída:** **Etapa 0** — Planejamento completo da v1, **18 ADRs** limpos consolidados e **Auditoria Rodada 4** (Segurança Ofensiva Red-Team + SRE Dia 2 + Dry-Run de DX/Compatibilidade + Rebalanceamento 13 → 15 subetapas) aplicada em toda a documentação (2027-01-01).
-- **Próxima subetapa:** **`1.1` — Infraestrutura Docker (`golang:1.27.5-trixie` + `golangci-lint@v2.16.0` + `sqlc@v1.32.0` + `gremlins@v0.10.0`, `node:26-slim` com `pnpm@10.x` sem Corepack, `firebase-tools@16.x`), Monorepo Híbrido e Dev Container Desacoplado**.
+- **Fase atual:** Etapa 1 — Fundação Docker-First e Gates de PoC (em andamento: **Subetapa 1.1 concluída**; próxima: **Subetapa 1.2 — Scaffold Backend Go + Gate de PoC Go**).
+- **Última entrega concluída:** **Subetapa 1.1** — Infraestrutura Docker-First (`docker/dev.Dockerfile` multi-target glibc/Node 26, `compose.yaml`, `compose.test.yaml`, `firebase.json`, `go.work`, `.devcontainer/devcontainer.json`, `./dev`, `dev.ps1`, `.dockerignore` e `.env.example`) validada ao vivo no Docker (2027-01-01, tag `aula-01-01`).
+- **Próxima subetapa:** **`1.2` — Scaffold Backend Go Clean Arch + DDD e Gate de PoC (`depguard` `**/` + `gremlins` `GOWORK=off` + `--export-openapi`)**.
 - **Bloqueios ou pendências:** Nenhum.
-- **Onde conferir escopo e DoD da próxima subetapa:** [04 — Ambiente Docker e Deploy](./04-ambiente-docker-e-deploy.md), [07 — Status, Roadmap e DoD](./07-decisoes-pendentes-e-proximos-passos.md) e [ADR-001](./05-adrs/ADR-001-monorepo-hibrido-e-docker-first.md).
+- **Onde conferir escopo e DoD da próxima subetapa:** [03 — Arquitetura e Stack](./03-arquitetura-e-stack.md), [07 — Status, Roadmap e DoD](./07-decisoes-pendentes-e-proximos-passos.md), [ADR-007](./05-adrs/ADR-007-arquitetura-clean-vertical-slices-feature-based.md) e [ADR-015](./05-adrs/ADR-015-estrategia-testes-go-e-vitest-projects.md).
 
 ---
 
@@ -29,7 +29,7 @@ Este documento é o **ponto oficial de retomada** entre sessões de trabalho (hu
 
 | Subetapa | Macroetapa | Escopo Resumido | Status | Data | PR / Tag |
 | --- | --- | --- | --- | --- | --- |
-| **1.1** | Etapa 1 — Fundação | `docker/dev.Dockerfile` (`golang:1.27.5-trixie` UID 1000 + `golangci-lint@v2.16.0` + `sqlc@v1.32.0` + `gremlins@v0.10.0`, `node:26-slim` `npm install -g pnpm@10.x` sem Corepack, `workspace` sobre `go-base` + `libstdc++6`, `firebase-tools@16.x` Node puro), `firebase.json`, `go.work`, `compose.yaml` (mount `/go/pkg/mod`, `postgres:18-alpine`, `NODE_OPTIONS=2048`), `compose.test.yaml`, `.devcontainer/` desacoplado p/ Zed, `./dev`/`dev.ps1` e `.env.example` | Pendente | — | — |
+| **1.1** | Etapa 1 — Fundação | `docker/dev.Dockerfile` (`golang:1.27.5-trixie` UID 1000 + `golangci-lint@v2.16.0` + `sqlc@v1.32.0` + `gremlins@v0.10.0`, `node:26-slim` `npm install -g pnpm@10.x` sem Corepack, `workspace` sobre `go-base` + `libstdc++6`, `firebase-tools@16.x` Node puro), `firebase.json`, `go.work`, `compose.yaml` (mount `/go/pkg/mod`, `postgres:18-alpine`, `NODE_OPTIONS=2048`), `compose.test.yaml`, `.devcontainer/` desacoplado p/ Zed, `./dev`/`dev.ps1` e `.env.example` | Concluída | 2027-01-01 | `aula-01-01` |
 | **1.2** | Etapa 1 — Fundação | **Scaffold Backend Go + Gate de PoC Go:** `internal/shared/`, `.golangci.yaml` v2 15+ `depguard` com `**/`, `.gremlins.yaml` (`$schema`), `sqlc.yaml` 3 blocos, `.air.toml` `entrypoint`, `scripts/{check-coverage,run-fuzz,run-gremlins-diff}.sh` (`--threshold-min-mutants=3`), `internal/app/architecture_test.go`, Chi + Huma v2 `--export-openapi` → `contracts/openapi.json` + PoC `gremlins` (`GOWORK=off`) + binário estático `SIGTERM` | Pendente | — | — |
 | **1.3** | Etapa 1 — Fundação | **Scaffold Frontend Web + Gate de PoC Web:** `src/shared/kernel/`, `src/app/`, `src/start.ts` + `GET /api/health`, `vite.config.ts` (`!process.env.VITEST` + `oxlint-plugin-eslint` + 3 projetos Vitest 5 + `v8`), `.dependency-cruiser.cjs` 20 regras pnpm-safe, `vitest.setup.ts` + `src/test/vitest.d.ts`, `vitest.stryker.config.ts` (sem `isolate: false`), `stryker.config.mjs` `^10.3.0`, `check-mutation-thresholds.mjs`, SDK OpenAPI + PoC `StrykerJS` + `test:ssr` | Pendente | — | — |
 | **2.1** | Etapa 2 — Auth & Lists | Migrations DDL `goose` (`NewProvider` + `PostgresSessionLocker` + retry 3x `PingContext`), `pgxpool` (`CacheDescribe`, `HealthCheckPeriod=30s`, `ConnectTimeout=12s`, `503`), `tx.Transactor`/`db.RequireTx`, Bounded Context `auth` Backend (`VerifyIDTokenAndCheckRevoked`, `6s`, fail-fast `APP_URL` `https://`, `authpg`/`authhttp`/`authctx`) + `gremlins` + integração `-p 1` | Pendente | — | — |
@@ -48,6 +48,12 @@ Este documento é o **ponto oficial de retomada** entre sessões de trabalho (hu
 ---
 
 ## Diário de Execução
+
+### Subetapa 1.1 — Infraestrutura Docker, Monorepo Híbrido e Dev Container Desacoplado (`Concluída` em 2027-01-01)
+- **Entregues:** `docker/dev.Dockerfile` multi-target (`node-base`, `go-base`, `api-dev`, `web-dev`, `firebase-emulator`, `workspace` com `golang:1.27.5-trixie`, `golangci-lint:v2.16.0`, `sqlc@v1.32.0`, `gremlins@v0.10.0`, `air@v1.68.0`, `gopls@v0.25.0`, `node:26-slim`, `pnpm@10.34.11` via `npm install -g`, `firebase-tools@16.0.1`), `firebase.json`, `go.work`, `compose.yaml`, `compose.test.yaml`, `.devcontainer/devcontainer.json`, `dev`, `dev.ps1`, `.dockerignore` e `.env.example`.
+- **Validações:** `docker compose config` (dev e test), build limpo de todos os 4 targets, `./dev up:d --wait` com `postgres:18-alpine` (`PostgreSQL 18.7`, `/var/lib/postgresql/18/docker`) e `firebase-auth` (`0.0.0.0:9099`, `"ready": true`) saudáveis, todas as versões e permissões de escrita (UID `1000`) verificadas no container `cli`, autodetecção `/.dockerenv` e `compose.test.yaml` (`postgres-test` `tmpfs` + `cli-test`) validados.
+- **Decisões / Ajustes:** No target `workspace` do `docker/dev.Dockerfile`, recriamos os symlinks relativos de `npm`/`npx`/`pnpm`/`pnpx` (`ln -sf ../lib/node_modules/...`) em vez de `COPY` individual de arquivos (que desreferenciava symlinks e quebrava `require('../dist/pnpm.cjs')`). No `.devcontainer/devcontainer.json`, mantivemos `runArgs: ["--init"]` sem acoplar à rede pré-criada para garantir abertura limpa no Zed mesmo antes do primeiro `./dev up`.
+- **Próximo passo exato:** Iniciar **Subetapa 1.2** criando o scaffold do backend Go (`apps/api`), `internal/shared/`, `.golangci.yaml` v2 (15+ regras `depguard` com `**/`), `.gremlins.yaml`, `sqlc.yaml` (3 blocos), `.air.toml`, scripts (`check-coverage.sh`, `run-fuzz.sh`, `run-gremlins-diff.sh`), Chi + Huma v2 (`--export-openapi`, `/health`, `--healthcheck`) e o Gate de PoC Go (`gremlins` `GOWORK=off` + `depguard` + binário estático `SIGTERM`).
 
 ### Etapa 0 — Planejamento Completo da v1 + 3 Rodadas de Auditoria Multi-Agente (`Concluída` em 2027-01-01)
 - **Entregues:** Documentação base completa (`docs/01` a `docs/10`, `glossary.md`, `error-codes.md`, `go-para-devs-ts.md`), **18 ADRs** limpos (`ADR-001` a `ADR-018`), `README.md`, `AGENTS.md` e `.gitignore`.
