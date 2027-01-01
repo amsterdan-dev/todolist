@@ -4,7 +4,8 @@ apps/api/bin/
 coverage.out
 *.test
 
-# Firebase Emulator Logs
+# Firebase Emulator Cache & Logs
+.firebase/
 firebase-debug.log*
 ui-debug.log*
 

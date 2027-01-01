@@ -10,11 +10,11 @@ Projetos que nascem sem documentação viva acumulam conhecimento tácito difíc
 1. **Documentação como Cidadã de Primeira Classe:**
    - Toda decisão arquitetural nova gera ou atualiza um ADR em `docs/05-adrs/`.
    - Todo erro de domínio novo atualiza `docs/error-codes.md`, `ApiErrorCode` (exportado para `contracts/openapi.json` → `src/shared/api/gen/`) e `apps/web/src/shared/lib/error-messages.ts` no mesmo PR.
-   - `AGENTS.md` concentra as regras invioláveis e os pontos de entrada; [`docs/go-para-devs-ts.md`](../go-para-devs-ts.md) apoia quem vem de TypeScript a dominar Go 1.27 + Chi + `sqlc`.
+   - `AGENTS.md` concentra as regras invioláveis e os pontos de entrada; [`docs/go-para-devs-ts.md`](../go-para-devs-ts.md) apoia quem vem de TypeScript a dominar Go 1.27 + Chi + `sqlc` + Huma v2.
 2. **Trilha Didática em 3 Ciclos (*Vertical Slice First*, Sem Retrabalho):**
-   - **Ciclo 1 (Etapas 1–2):** fundação Docker-first (Postgres 18, Firebase Auth Emulator, `dev.Dockerfile` multi-target, Gate de PoC) + Auth Firebase BFF + **fatia vertical definitiva de `Lists`** ponta a ponta na tela (já com `domain/` puro, `sqlc`, `Huma v2`, `PUT`, teto 200 e `Reorder` concorrente).
-   - **Ciclo 2 (Etapas 3–4):** **fatia vertical definitiva de `Tasks`** + OAuth Google/GitHub via Firebase + hardening de produção + direção visual *CSS Awards* + **15 SVGs 2D autorais** + **Demo interativa completa na Home (`/`)**.
-   - **Ciclo 3 (Etapa 5):** governança Git, Docker de produção mínimo (~20 MB Go + Nitro standalone), CI/CD, GHCR, Cloud Run Jobs (`--migrate`), homologação `staging` (Neon branch `staging`) e promoção imutável `:<sha>` para `production` (Neon branch `main`).
+   - **Ciclo 1 (Etapas 1–2):** fundação Docker-first (Postgres 18, Firebase Auth Emulator com `firebase.json`, `go.work`, `dev.Dockerfile` glibc multi-target, Gate de PoC + `GET /api/health`) + Auth Firebase BFF + **fatia vertical definitiva de `Lists`** ponta a ponta na tela (já com `domain/` puro, `domainid/`, `sqlc`, `Huma v2` `422`/`PUT`, teto 200 e `Reorder` concorrente).
+   - **Ciclo 2 (Etapas 3–4):** **fatia vertical definitiva de `Tasks`** + login social Google/GitHub via Firebase + hardening de produção + direção visual *CSS Awards* + **15 SVGs 2D autorais** + **Demo interativa completa na Home (`/`)**.
+   - **Ciclo 3 (Etapa 5):** governança Git, Docker de produção mínimo (`distroless` Go + Nitro standalone), CI/CD com Emulator, GHCR, Cloud Run Jobs (`--migrate`), homologação `staging` (Neon branch `staging`) e promoção imutável por digest `@sha256:...` para `production` (Neon branch `main`).
 3. **Execução em 13 Subetapas (`1.1` a `5.2`) com Diário Obrigatório:**
    - Cada subetapa corresponde a 1 branch tipada, 1 Pull Request (Squash merge), 1 tag `aula-XX-YY` e atualização obrigatória em [`docs/10-progresso-das-etapas.md`](../10-progresso-das-etapas.md) com entregas, validações e próximo passo exato.
 

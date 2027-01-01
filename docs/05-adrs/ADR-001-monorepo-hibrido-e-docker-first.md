@@ -4,26 +4,30 @@
 - **Data:** 2027-01-01
 
 ## Contexto
-O projeto combina um backend em **Go 1.27 (`go-chi/chi/v5` + `Huma v2`)** com um frontend em **TypeScript (`Node 26 LTS` + TanStack Start)** e autenticação via **Firebase Auth**. Uma regra inviolável do projeto é que qualquer desenvolvedor ou aluno consiga clonar e executar 100% da aplicação (desenvolvimento, autenticação offline, testes, lint, geração `sqlc`, migrations, geração OpenAPI e build de produção) **sem instalar Go, Node.js, pnpm, Vite+, Firebase CLI ou PostgreSQL na máquina host**, mantendo suporte pleno a autocomplete/LSP no **Zed** e no **VS Code**.
+O projeto combina um backend em **Go 1.27 (`go-chi/chi/v5` + `Huma v2`)** com um frontend em **TypeScript (`Node 26 LTS` + TanStack Start)** e autenticação via **Firebase Auth**. Uma regra inviolável do projeto é que qualquer desenvolvedor ou aluno consiga clonar e executar 100% da aplicação (desenvolvimento, autenticação offline, testes com `-race`, lint, geração `sqlc`, migrations, geração OpenAPI e build de produção) **sem instalar Go, Node.js, pnpm, Vite+, Firebase CLI ou PostgreSQL na máquina host**, mantendo suporte pleno a autocomplete/LSP no **Zed** e no **VS Code**.
 
 ## Decisão
 1. **Monorepo híbrido enxuto (sem orquestrador JS multi-pacote):**
+   - `go.work` na raiz (`go 1.27` + `use ./apps/api`) para que o **`gopls`** no Zed e no VS Code reconheça o módulo Go imediatamente ao abrir `/workspace` (em builds de produção, usar `ENV GOWORK=off`).
    - `apps/api/` — módulo Go 1.27 (`go.mod`, `sqlc.yaml`, `.golangci.yaml`, `.air.toml`).
-   - `apps/web/` — aplicação TanStack Start (`Node 26 LTS` + `pnpm` + `Vite+` pinado no `package.json`, executado via `pnpm exec vp`).
+   - `apps/web/` — aplicação TanStack Start (`Node 26 LTS` + `pnpm` v10+ com `onlyBuiltDependencies` explícito + `Vite+` pinado no `package.json`, executado via `pnpm exec vp`).
+   - `firebase.json` na raiz — configura o **Firebase Auth Emulator** com `"host": "0.0.0.0"`, `"port": 9099` e `"ui": { "enabled": false }` (evita bind apenas em `127.0.0.1` com `ECONNREFUSED` entre containers e evita colisão da Emulator UI na porta `4000` de `web-prod`).
    - `contracts/openapi.json` — contrato OpenAPI 3.1 exportado sob demanda pela API Go e consumido pelo frontend.
 2. **Docker-First absoluto (Dev, Test e Prod):**
-   - **`docker/dev.Dockerfile` multi-target único** (`node-base`, `go-base`, `web-dev`, `api-dev`, `firebase-emulator`, `workspace`) com `ARG USER_UID=1000` e `ARG USER_GID=1000`, garantindo permissões limpas no bind mount Linux e versões alinhadas.
+   - **`docker/dev.Dockerfile` multi-target único** (`node-base`, `go-base`, `web-dev`, `api-dev`, `firebase-emulator`, `workspace`):
+     - Base Go de dev/build/CI em **`golang:1.27-trixie`** (ou `golang:1.27-bookworm`, Debian glibc + `gcc`), pois `alpine`/musl quebra **`go test -race ./...`** (ThreadSanitizer exige glibc) e garante compatibilidade de libc com `node:26-slim`.
+     - No `node-base` (`node:26-slim`), **renomear** o usuário `node` (que já ocupa UID/GID `1000`) para `dev` (`usermod -l dev -d /home/dev -m node && groupmod -n dev node`) — evitando falha de `useradd -u 1000` — e pré-criar com `mkdir -p` + `chown -R 1000:1000` todos os pontos de montagem de volume (`/go/pkg/mod`, `/home/dev/.cache/go-build`, `/pnpm-store`, `/workspace/apps/web/node_modules`) antes de `USER dev`.
+     - Target **`firebase-emulator`** herda direto de `node-base` (`node:26-slim`, **sem Java/JRE**, pois `--only auth` roda em Node.js puro!) com `firebase-tools` pinado (`>=13`/`14`) e healthcheck HTTP em `http://127.0.0.1:9099/`.
    - `compose.yaml` com **`name: todolist` fixo no topo** (unificando `COMPOSE_PROJECT_NAME` entre `./dev`, Zed e VS Code), reunindo:
      - `postgres`: **`postgres:18-alpine`** com volume persistente montado em **`/var/lib/postgresql`** (respeitando o `PGDATA` do Postgres 18).
-     - `firebase-auth`: **Firebase Auth Emulator** (porta `9099`, `firebase emulators:start --only auth --project demo-todolist`), garantindo fluxo de autenticação e testes 100% offline em dev sem exigir projeto Firebase real nem internet.
-     - `api`: target `api-dev` (**Go 1.27** + **`air`** para hot reload + `sqlc` + `golangci-lint` v2), conectado a `postgres` e `FIREBASE_AUTH_EMULATOR_HOST=firebase-auth:9099`.
-     - `web`: target `web-dev` (`node:26-slim` + `pnpm`) rodando `pnpm exec vp dev` (`API_INTERNAL_URL=http://api:3001`, `nitro({ devServer: { accessControl: false } })`).
-     - `cli` (`profiles: ["tools"]`): target `workspace` (**Go 1.27 + `gopls` + `sqlc` + `golangci-lint` + Node 26 LTS + pnpm**) para rodar qualquer comando do monorepo.
-     - Perfil `prod` (`./dev prod`): valida localmente **exatamente as imagens de produção** (`migrate` → `api-prod` + `web-prod` + `postgres` + `firebase-auth`).
-   - Volumes dedicados para cache Go (`go_pkg_mod`, `go_build_cache`), `node_modules` e `.pnpm-store` em `/pnpm-store` (fora de `node_modules`, evitando perda acidental em `rm -rf node_modules`).
-   - `compose.test.yaml` isola `postgres-test` (`postgres:18-alpine` em `tmpfs` montado em `/var/lib/postgresql`) fora do `compose.yaml` principal para compatibilidade total com o parser de Dev Containers do **Zed**.
+     - `firebase-auth`: **Firebase Auth Emulator** (porta `9099`, projeto `demo-todolist`, lendo `firebase.json`), 100% offline.
+     - `api`: target `api-dev` (**Go 1.27** + **`air`** com `tmp_dir = "/tmp/air"`, binário em `/tmp/air/api`, `poll = true`, `poll_interval = 500`, `send_interrupt = true`, `kill_delay = "500ms"` para funcionar em bind mounts Linux/macOS/WSL2 sem sujar o repositório), conectado a `postgres` e `FIREBASE_AUTH_EMULATOR_HOST=firebase-auth:9099`.
+     - `web`: target `web-dev` (`node:26-slim` + `pnpm`) rodando `pnpm exec vp dev` (`API_INTERNAL_URL=http://api:3001`, `nitro({ devServer: { accessControl: false } })`, `server.host: true` e `server.allowedHosts: ['localhost', '127.0.0.1', 'web']`).
+     - `cli` (`profiles: ["tools"]`): target `workspace` (**Go 1.27 + `gopls` + `sqlc` + `golangci-lint` v2 + Node 26 LTS + pnpm**) para rodar qualquer comando do monorepo.
+     - Perfil `prod` (`./dev prod`): valida localmente **exatamente as imagens de produção** (`migrate` → `api-prod` em `4001:8080` + `web-prod` em `4000:8080` mantendo `PORT=8080` interno e `API_INTERNAL_URL=http://api-prod:8080`, mais `postgres` e `firebase-auth`).
+   - `compose.test.yaml` isola `postgres-test` (`postgres:18-alpine` em `tmpfs` montado em `/var/lib/postgresql` rodando entrypoint oficial como `root` para ajustar permissão do usuário `postgres` UID `70`) fora do `compose.yaml` principal para compatibilidade total com o parser de Dev Containers do **Zed**.
 3. **Dev Container único (`.devcontainer/`):**
-   - Usa o target `workspace` de `docker/dev.Dockerfile` (**Go 1.27 + `gopls` + `golangci-lint` + `sqlc` + Node 26 LTS + pnpm**), entregando autocomplete/LSP nativo e ultraleve de **Go (`gopls`)** e **TypeScript/Oxlint** na mesma janela no **Zed** (OSS principal) e **VS Code** (fallback gratuito com extensão oficial MIT `golang.go`).
+   - Usa o target `workspace` de `docker/dev.Dockerfile` (**Go 1.27 + `gopls` + `golangci-lint` + `sqlc` + Node 26 LTS + pnpm**), entregando autocomplete/LSP nativo e ultraleve de **Go (`gopls` via `go.work`)** e **TypeScript/Oxlint** na mesma janela no **Zed** (OSS principal) e **VS Code** (fallback gratuito com extensão oficial MIT `golang.go`).
    - Validar o path relativo de `dockerComposeFile` no Zed já na Subetapa 1.1 (usando Dockerfile fino em `.devcontainer/` caso o bug conhecido de prefixo do parser do Zed ocorra).
 4. **Wrapper zero-dependência `./dev` e `dev.ps1`:**
    - Orquestra tanto Go quanto pnpm com vocabulário único (`./dev up`, `./dev verify`, `./dev test`, `./dev test:int`, `./dev sqlc`, `./dev openapi:gen`, `./dev db:migrate`, `./dev db:seed`, `./dev ui:add`, `./dev prod`) e **autodetecta `/.dockerenv`** dentro do Dev Container (inclusive no `./dev up`, exibindo as URLs já ativas sem depender do binário `docker`).
@@ -31,13 +35,13 @@ O projeto combina um backend em **Go 1.27 (`go-chi/chi/v5` + `Huma v2`)** com um
 ## Consequências
 
 ### Positivas
-- Zero configuração local de runtimes ("na minha máquina funciona" eliminado).
-- Um único `dev.Dockerfile` multi-target e um único Dev Container cobrem Go + TypeScript + Firebase Auth Emulator offline.
-- `gopls` no Dev Container é muito mais rápido e consome fração da RAM de toolchains pesadas.
+- Zero configuração local de runtimes ("na minha máquina funciona" eliminado) e `go test -race` 100% funcional em dev e CI graças à base Debian glibc.
+- Target `firebase-emulator` em Node puro economiza >200 MB sem precisar de Java/JRE.
+- `go.work` faz `gopls` funcionar de primeira na raiz do monorepo no Zed e VS Code.
 
 ### Trade-offs e Pontos de Atenção
 - O `postgres:18-alpine` mudou o ponto de montagem padrão para `/var/lib/postgresql` (`PGDATA=/var/lib/postgresql/18/docker`); nunca montar em `/var/lib/postgresql/data`.
-- O container `firebase-auth` precisa de JRE ou Node + Firebase CLI (apenas em dev/test — nunca em produção).
+- Manter a mesma versão patch `golang:1.27.x-trixie` (ou `bookworm`) entre `dev.Dockerfile` e o estágio `builder` de `api.Dockerfile` maximiza o compartilhamento de cache de camadas.
 
 ## Valor Didático (Curso)
-Ensina engenharia de ambiente reproduzível: Docker-first real para projetos poliglotas (Go + TS), emulação offline de serviços de autenticação, Dockerfiles multi-target, Dev Containers no Zed e VS Code e automação simples sem `make`.
+Ensina engenharia de ambiente reproduzível: Docker-first real para projetos poliglotas (Go + TS), compatibilidade glibc para `-race`, emulação offline de Firebase Auth, `go.work` em monorepo, Dev Containers no Zed/VS Code e automação simples sem `make`.
