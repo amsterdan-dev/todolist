@@ -65,10 +65,12 @@ No backend **Go 1.27 + Huma v2**, os pacotes `internal/shared/domainerr` e `inte
 | Código (`ApiErrorCode`) | Origem | Quando acontece | HTTP |
 | --- | --- | --- | :---: |
 | `VALIDATION_FAILED` | Huma v2 JSON Schema (`422`) / JSON malformado (`400`) | Payload, JSON, `CivilDateDTO`, query param ou parâmetro de rota fora do contrato esperado (com array `errors` por campo) | 422 / 400 |
-| `FORBIDDEN` | Proxy Same-Origin (`src/shared/server/csrf-guard.ts`) | Requisição não-segura em `/api/*` com `Origin` ausente/divergente, `Sec-Fetch-Site` inválido ou `Content-Type`/body bloqueado | 403 |
-| `TOO_MANY_REQUESTS` | `go-chi/httprate` (`auth` por IP / `api` por `authctx.UserID`) | Excesso de requisições na janela configurada (inclui header `Retry-After`) | 429 |
-| `UPSTREAM_UNAVAILABLE` | `SameOriginProxy` (`502/503/504`) / `authfirebase` timeout `4s` (`503`) | Falha de rede, timeout do Firebase Auth ou *cold start* da API (evita deslogar usuário com `401` em falha transitória) | 502 / 503 / 504 |
-| `NOT_READY` | `GET /health/ready` | Banco PostgreSQL / Neon não responde ao `pool.Ping(ctx)` dentro do timeout (`5s–8s`) | 503 |
+| `FORBIDDEN` | Proxy Same-Origin (`src/shared/server/csrf-guard.ts`) | Requisição não-segura em `/api/*` com `Origin` ausente/divergente/`null`, `Sec-Fetch-Site` inválido ou `Content-Type`/body bloqueado | 403 |
+| `METHOD_NOT_ALLOWED` | Proxy Same-Origin / Huma v2 | Método HTTP fora da allowlist (`GET`, `POST`, `PUT`, `DELETE`) | 405 |
+| `PAYLOAD_TOO_LARGE` | Proxy Same-Origin (`> 64 KiB`) / Huma `MaxBodyBytes` | Corpo da requisição excede o limite de `64 KiB` (proteção anti-OOM no proxy e na API) | 413 |
+| `TOO_MANY_REQUESTS` | `go-chi/httprate` (`pre-auth`/IP `/64`, `auth`/IP `/64`, `api`/`authctx.UserID`) | Excesso de requisições na janela configurada (inclui header `Retry-After`) | 429 |
+| `UPSTREAM_UNAVAILABLE` | `SameOriginProxy` (`502/503/504`) / `authfirebase` (`6s`) / queda do Neon (`Retry-After: 5`) | Falha de rede, timeout do Firebase Auth (`6s`) ou indisponibilidade/wake-up do PostgreSQL/Neon (`08*`, `57P01`, `57P03`, `53300`) — sem deslogar usuário | 502 / 503 / 504 |
+| `NOT_READY` | `GET /health/ready` | Banco PostgreSQL / Neon não responde ao `pool.Ping(ctx)` dentro do timeout (`10s`) | 503 |
 | `INTERNAL_SERVER_ERROR` | Middleware de recovery / erro inesperado | Falha inesperada; detalhes vão apenas para o log estruturado `log/slog` | 500 |
 
 ---

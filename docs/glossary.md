@@ -12,7 +12,7 @@ Este documento padroniza a tradução entre os termos de negócio/curso (**portu
 | --- | --- | --- |
 | Usuário | `authdomain.User` (`users.id TEXT` = Firebase UID) | Aggregate Root de identidade no Bounded Context `auth`, com `NewUser`/`RehydrateUser`/`SyncProfile`, espelhado em `users` (`email` em índice não-único). |
 | Identidade verificada | `authdomain.VerifiedIdentity` | VO imutável traduzido pela ACL `auth/infra/firebase` a partir do `idToken` do Firebase. |
-| Gateway de identidade (Back) | `authuc.IdentityGateway` (`auth/infra/firebase`) | Porta de aplicação satisfeita pela ACL `authfirebase` (`sdk_adapter.go` ~20 linhas, timeout `4s` separando `401` de `503`). |
+| Gateway de identidade (Back) | `authuc.IdentityGateway` (`auth/infra/firebase`) | Porta de aplicação satisfeita pela ACL `authfirebase` (`sdk_adapter.go` ~20 linhas, `VerifyIDTokenAndCheckRevoked`, timeout `6s` separando `401` de `503`). |
 | Gateway de autenticação (Front) | `AuthGateway` (`features/auth/domain`) | Porta segregada do frontend implementada por `createFirebaseAuthGateway({ sdk, sessionApi })` em `features/auth/infra/`. |
 | Contexto autenticado HTTP | `internal/shared/authctx` | Helper puro (`WithUserID`/`UserID`) usado apenas em `infra/http` e `platform/httpapi` (incluindo `httprate`). |
 | Sessão | Firebase Session Cookie (`todolist_session` `HttpOnly`) | Cookie `HttpOnly` fixo de 7 dias emitido em `POST /api/auth/session` após `ValidateForSession` (`auth_time <= 5 min`). |

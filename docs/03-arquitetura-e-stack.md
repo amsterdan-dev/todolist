@@ -37,7 +37,7 @@ flowchart LR
     UI -->|"Login/OAuth popup (idToken curto)"| FB
     UI <-->|"Mesma origem: SSR e /api/* (Session Cookie HttpOnly)"| Start
     Start <-->|"Cloud Run IAM (OIDC) + Cookie + X-Client-IP + X-Request-Id"| Main
-    Features <-->|"ACL auth/infra/firebase (4s timeout)"| FB
+    Features <-->|"ACL auth/infra/firebase (6s timeout)"| FB
     Features <-->|"infra/postgres: pgx/v5 (CacheDescribe) + sqlc isolado"| DB
 ```
 
@@ -58,7 +58,7 @@ flowchart LR
 - **Documentação interativa em dev:** **Scalar** (`DocsRendererScalar`) em `/docs` **apenas quando `APP_ENV == "development"`** (fora de `development`, zerar `DocsPath`, `OpenAPIPath` e `SchemasPath`).
 - **Cliente fortemente tipado atrás de ACLs no frontend (MIT):** **`@hey-api/openapi-ts`** + `@hey-api/client-fetch` gera `apps/web/src/shared/api/gen/` exposto por `src/shared/api/index.ts`, **consumido exclusivamente por `src/features/*/infra/` e `src/app/`**. `src/shared/api/client.ts` é **100% stateless** (`isomorphicFetch` + `appendResponseHeader('set-cookie', ...)` + `ApiProblemError`), enquanto a política `401` vive em `src/app/session-expiration.ts`.
 - **Erros padronizados (RFC 9457):** `domainerr.Error{Code, Kind, Message}` (sem HTTP status) é mapeado de forma exaustiva em `internal/platform/httpapi.MapDomainError` para `ApiProblemDetails` (`huma.StatusError` + `huma.ContentTypeFilter`, `application/problem+json`). `internal/app/error_catalog.go` compõe `ApiErrorCode` fechado (`#/components/schemas/ApiErrorCode`) e `apps/web/src/app/error-catalog.ts` trava todas as traduções pt-BR com `satisfies Record<ApiErrorCode, string>`.
-- **Proxy Same-Origin blindado (`src/shared/server/` → `/api/$`):** allowlist de headers (removendo `authorization`, **`x-serverless-authorization`**, `proxy-authorization`, `host`, `x-forwarded-*`, `x-client-ip`), allowlist `/api/*` (exceto `/api/health`), anti-traversal, anti-SSRF, `redirect: 'manual'`, `getSetCookie()`, strip `content-encoding`/`content-length`/hop-by-hop, `body`/`duplex: 'half'` somente quando payload > 0 (`204`/`304` sem corpo), **Google Cloud Run IAM OIDC Token** (`cloud-run-iam.ts`, single-flight `exp - 5m`), IP **rightmost** em **`X-Client-IP`** (`client-ip.ts`), CSRF fail-closed (`csrf-guard.ts`, JSON vs 0-byte), `Cache-Control: private, no-store` + `Vary: Cookie, Origin`, timeout `25s` e síntese `502`/`503`/`504` em `application/problem+json`.
+- **Proxy Same-Origin blindado (`src/shared/server/` → `/api/$`):** fast-fail `401` quando sem cookie (fora de `session`/`sign-out`), allowlist de métodos (`GET`/`POST`/`PUT`/`DELETE` → `405`), teto rígido **`64 KiB`** (`413 PAYLOAD_TOO_LARGE`), canonicalização pré-decode anti-SSRF/traversal, allowlist de request headers (removendo `authorization`, **`x-serverless-authorization`**, `proxy-authorization`, `host`, `x-forwarded-*`, `x-client-ip`) e **allowlist estrita de response headers** (`content-type`, `x-request-id`, `retry-after`, `set-cookie`), **Google Cloud Run IAM OIDC Token** (`cloud-run-iam.ts`, `3s` timeout + single-flight `exp - 5m`), último segmento estrito de `X-Forwarded-For` em **`X-Client-IP`** (`client-ip.ts`), CSRF fail-closed (`csrf-guard.ts` + `createCsrfMiddleware` em `src/start.ts`), `Cache-Control: private, no-store` + `Vary: Cookie` em **TODO** HTML SSR e `/_serverFn/*`, CSP escopado por rota, timeout `25s` e síntese `502`/`503`/`504`.
 
 #### Catálogo de Endpoints REST (`apps/api`)
 
@@ -99,7 +99,7 @@ sequenceDiagram
     User->>Web: POST /api/auth/session { idToken, name? } (mesma origem)
     Web->>Web: Strip auth/x-serverless-auth + CSRF + IAM OIDC + X-Client-IP
     Web->>API: POST /api/auth/session
-    API->>FB: IdentityGateway.VerifyIDToken -> authdomain.ValidateForSession (<= 5m) -> SessionCookie(7d)
+    API->>FB: IdentityGateway.VerifyIDToken (VerifyIDTokenAndCheckRevoked) -> ValidateForSession (<= 5m) -> SessionCookie(7d)
     API->>DB: authpg.Upsert users (preservando name via COALESCE/NULLIF)
     API-->>Web: 200 UserResponse + Set-Cookie: todolist_session (HttpOnly, SameSite=Lax)
     Web-->>User: Repassa 200 + Set-Cookie via getSetCookie() (cliente chama signOut local)
@@ -113,11 +113,11 @@ sequenceDiagram
     participant Web as apps/web (TanStack Start + Nitro v3)
     participant API as apps/api (Go 1.27 + Chi Privado)
 
-    Note over User,API: Caminho A — Carga inicial SSR (src/start.ts CSP nonce + setupRouterSsrQueryIntegration)
-    User->>Web: GET /lists/123 (Cookie todolist_session)
-    Web->>API: HttpListRepository -> isomorphicFetch -> GET /api/lists/123 (IAM OIDC + Cookie + X-Client-IP + X-Request-Id)
-    API-->>Web: JSON tipado + X-Request-Id (401 -> redirect /sign-in; 5xx -> ErrorBoundary)
-    Web-->>User: HTML SSR + Cache-Control: private, no-store + Vary: Cookie, Origin + CSP nonce
+    Note over User,API: Caminho A — Carga inicial SSR (src/start.ts CSP nonce + createCsrfMiddleware + queries.retry=0)
+    User->>Web: GET /lists/123 (Cookie todolist_session — se ausente, redirect local p/ /sign-in sem chamar API)
+    Web->>API: HttpListRepository -> isomorphicFetch (25s timeout + IAM OIDC + Cookie + X-Client-IP + X-Request-Id)
+    API-->>Web: JSON tipado + X-Request-Id (401 -> redirect /sign-in; 503 -> errorComponent sem deslogar)
+    Web-->>User: HTML SSR + Cache-Control: private, no-store + Vary: Cookie + CSP nonce (todo HTML SSR!)
 
     Note over User,API: Caminho B — Interação no cliente (Mutation otimista sobre TaskRepository)
     User->>Web: POST /api/tasks/123/toggle (mesma origem, Cookie automático, 0 bytes)
@@ -218,7 +218,9 @@ apps/web/
     ├── start.ts                         # [RING 4] createStart + requestMiddleware (nonce CSP, headers, redirect 308)
     ├── router.tsx                       # [RING 4] QueryClient por request + setupRouterSsrQueryIntegration + ssr.nonce + 401 handler
     ├── routeTree.gen.ts                 # Gerado (ignorado em lint/fmt/stryker)
-    ├── test/render-with-providers.tsx   # Helper de teste UI (bloqueado de produção por no-test-code-in-production)
+    ├── test/
+    │   ├── render-with-providers.tsx    # Helper de teste UI (bloqueado de produção por no-test-code-in-production)
+    │   └── vitest.d.ts                  # Augment TestingLibraryMatchers + AxeMatchers em 'vitest' e 'vite-plus/test'
     ├── app/                             # [RING 4 — COMPOSITION ROOT ÚNICO]
     │   ├── container.ts                 # Instancia HttpListRepository, HttpTaskRepository, FirebaseAuthGateway para RouterContext/SSR
     │   ├── session-expiration.ts        # Política central 401 UNAUTHORIZED (queryClient.clear + toast + parseSafeRedirectPath)
@@ -260,8 +262,8 @@ todolist/
 ├── firebase.json                    # Config do Firebase Auth Emulator (host: 0.0.0.0, port: 9099, ui.enabled: false)
 ├── .env.example                     # Matriz completa de variáveis (dev, test, prod)
 ├── .devcontainer/
-│   ├── devcontainer.json            # Zed (OSS) e VS Code (gopls + TS/Oxlint, golang.go MIT)
-│   └── compose.devcontainer.yaml    # Override leve com serviço workspace (sem tmpfs para o parser do Zed)
+│   ├── devcontainer.json            # Zed (OSS) e VS Code (desacoplado de ../compose.yaml; target workspace + volumes todolist_*)
+│   └── compose.devcontainer.yaml    # Opcional autossuficiente sem ../compose.yaml, profiles nem tmpfs
 ├── docker/
 │   ├── dev.Dockerfile               # Multi-target único glibc (node-base, go-base + gremlins@v0.10.0, web-dev, api-dev, firebase-emulator, workspace)
 │   ├── api.Dockerfile               # Multi-stage prod apps/api (golang:1.27-trixie/bookworm -> gcr.io/distroless/static-debian12:nonroot ~20 MB, sem gremlins)

@@ -149,7 +149,7 @@ Consulte o catálogo completo em **[docs/error-codes.md](./error-codes.md)** e o
 Todos os UseCases são **100% puros** (recebem apenas portas de domínio/aplicação, `tx.Transactor` e `clock.Clock` por construtor sem stutter, ex.: `listsuc.NewCreateList(listRepo, txManager, clk)`) e expõem structs explícitas de **Input/Output DTO** para `infra/http`.
 
 ### Feature `Auth` (`package authuc`)
-1. **`CreateSession`** — chama `IdentityGateway.VerifyIDToken`, aplica `authdomain.ValidateForSession` (`auth_time <= 5m`, `email_verified` por provedor) e `ResolveDisplayName`, executa `UserRepository.Upsert` e cria Session Cookie de 7 dias.
+1. **`CreateSession`** — chama `IdentityGateway.VerifyIDToken` (executando **`VerifyIDTokenAndCheckRevoked`** na ACL `authfirebase`), aplica `authdomain.ValidateForSession` (`auth_time <= 5m`, `email_verified` por provedor) e `ResolveDisplayName`, executa `UserRepository.Upsert` e cria Session Cookie de 7 dias.
 2. **`GetCurrentUser`** — busca `User` via `UserRepository.FindByID`, traduzindo `ErrUserNotFound` para `UNAUTHORIZED` (`401`).
 3. **`AuthenticateSession`** — valida o Session Cookie via `IdentityGateway.VerifySessionCookie` (separando `401` de `503`).
 4. **`SignOut`** — idempotente: revoga sessões em *best-effort* quando o sujeito for extraível do cookie e sinaliza limpeza do cookie (`204`).
@@ -187,4 +187,4 @@ Todos os UseCases são **100% puros** (recebem apenas portas de domínio/aplica�
 
 - **Queries tipadas isoladas (`apps/api/sqlc.yaml` com 3 blocos):** `db/queries/{auth,lists,tasks}.sql` geram respectivamente `internal/features/{auth,lists,tasks}/infra/postgres/sqlcgen/` (`overrides`: `uuid.UUID`, `time.Time`, `*string`, `emit_empty_slices: true`). Sincronia validada por `sqlc generate && git diff --exit-code apps/api/internal/features/`.
 - **Migrations (`goose/v3` Provider + `PostgresSessionLocker` + `//go:embed`):** migrations DDL puras em `apps/api/db/migrations/` embutidas em `internal/platform/db` e aplicadas via **`lock.NewPostgresSessionLocker()` + `goose.NewProvider(..., goose.WithSessionLocker(locker))`**.
-- **Neon Pooled vs. Direct:** `DATABASE_URL` (`-pooler`) alimenta `pgxpool` (`QueryExecModeCacheDescribe`, `MinConns=0`, `MaxConns=5`, `ConnectTimeout=10s–15s`); **`DATABASE_DIRECT_URL`** (sem `-pooler`) alimenta **`./api --migrate`** no **Cloud Run Job `api-migrate`**.
+- **Neon Pooled vs. Direct (2 Projetos Separados: `todolist-staging` e `todolist-prod`):** `DATABASE_URL` (`-pooler`) alimenta `pgxpool` (`QueryExecModeCacheDescribe`, `MinConns=0`, `MaxConns=5`, `HealthCheckPeriod=30s`, `MaxConnIdleTime=30s`, `MaxConnLifetime=5m`, `MaxConnLifetimeJitter=30s`, `ConnectTimeout=12s`, `TCP KeepAlive=30s`); **`DATABASE_DIRECT_URL`** (sem `-pooler`) alimenta **`./api --migrate`** (`ConnectTimeout=15s`, retry 3x no `PingContext`, `lock_timeout='10s'`, `statement_timeout='120s'`) no **Cloud Run Job `api-migrate`**.

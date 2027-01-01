@@ -25,17 +25,18 @@ Este documento estabelece a regra fundamental **Docker-First** ([ADR-001](./05-a
 
 Decisões formalizadas em [ADR-001](./05-adrs/ADR-001-monorepo-hibrido-e-docker-first.md):
 
-1. **1 único `docker/dev.Dockerfile` multi-target baseado em Debian glibc (`UID/GID 1000`):**
+1. **1 único `docker/dev.Dockerfile` multi-target baseado em Debian 13 Trixie glibc (`UID/GID 1000`):**
    - Consolida os targets `node-base`, `go-base`, `web-dev`, `api-dev`, `firebase-emulator` e `workspace` no mesmo Dockerfile:
-     - `go-base`: **`golang:1.27-trixie`** (ou `bookworm`, **glibc + `gcc`** — obrigatório para `go test -race ./...`) com **`go-gremlins/gremlins`** pinado (**`ARG GREMLINS_VERSION=v0.10.0`**, Apache-2.0, jamais `@latest`) instalado em `/usr/local/bin/gremlins` (acessível por `USER dev`, **nunca** presente em `docker/api.Dockerfile`).
-     - `node-base`: `node:26-slim` (**sem Chromium**, pois a v1 trava `jsdom` para testes de UI + StrykerJS), renomeando o usuário `node` (UID/GID `1000`) para `dev` (`usermod -l dev -d /home/dev -m node && groupmod -n dev node`) e pré-criando com `mkdir -p` + `chown -R 1000:1000` todos os pontos de montagem de volume (`/go/pkg/mod`, `/home/dev/.cache/go-build`, `/pnpm-store`, `/workspace/apps/web/node_modules`) antes de `USER dev`.
-     - `firebase-emulator`: herda direto de **`node-base`** (**Node.js puro, sem Java/JRE** — `--only auth` não usa Java e economiza >200 MB) com `firebase-tools` pinado (`>=13`/`14`) e healthcheck HTTP em `http://127.0.0.1:9099/`.
+     - `go-base`: **`golang:1.27.5-trixie`** (**glibc + `gcc`** — obrigatório para `go test -race ./...`), criando `dev` (`UID/GID 1000`), instalando **`go-gremlins/gremlins@v0.10.0`**, **`sqlc@v1.32.0`**, `air` e `gopls` em `GOBIN=/usr/local/bin`, copiando o binário oficial **`COPY --from=golangci/golangci-lint:v2.16.0 /usr/bin/golangci-lint /usr/local/bin/golangci-lint`** (pois `< v2.13` quebra em Go 1.27; nunca `go install` nem em `docker/api.Dockerfile`), e fazendo `chown -R 1000:1000` em `/go/pkg/mod`, `/home/dev/.cache/go-build`, `/home/dev/.cache/golangci-lint` (`XDG_CACHE_HOME=/home/dev/.cache`) e `/tmp/air`.
+     - `node-base`: `node:26-slim` (Trixie, **sem Chromium**, pois `jsdom` é travado na v1), renomeando `node` (`UID/GID 1000`) para `dev`, instalando **`pnpm@10.x.x` explicitamente via `npm install -g "pnpm@${PNPM_VERSION}"`** (Corepack foi removido no Node 25/26; linha `10.x` mantém `onlyBuiltDependencies`, `minimumReleaseAge` e `blockExoticSubdeps`), e fazendo `chown 1000:1000` em `/pnpm-store` e `/workspace/apps/web/node_modules` antes de `USER dev`.
+     - `workspace`: herda de **`go-base`** (preservando `gcc` para `-race`), instala `libstdc++6`, copia `/usr/local/bin/{node,npm,npx,pnpm}` e `/usr/local/lib/node_modules` de `node-base`, e faz `chown 1000:1000` em `/pnpm-store` e `/workspace/apps/web/node_modules`.
+     - `firebase-emulator`: herda direto de **`node-base`** (**Node.js puro, sem Java/JRE** — `--only auth` não usa Java e economiza >200 MB) com **`firebase-tools@16.x`** (compatível com Node 26) e healthcheck HTTP em `http://127.0.0.1:9099/`.
 2. **Serviços separados espelhando a produção (`compose.yaml` com `name: todolist` fixo):**
-   - `name: todolist` no topo unifica `COMPOSE_PROJECT_NAME` entre `./dev`, Zed e VS Code.
+   - `name: todolist` no topo unifica `COMPOSE_PROJECT_NAME` entre `./dev`, Zed e VS Code; montar **apenas `/go/pkg/mod`** (nunca `/go` inteiro).
    - `postgres`: **PostgreSQL 18 (`postgres:18-alpine`)** com volume persistente montado em **`/var/lib/postgresql`** (respeitando `PGDATA=/var/lib/postgresql/18/docker`) e `healthcheck`.
    - `firebase-auth`: **Firebase Auth Emulator** lendo **`firebase.json`** (`"host": "0.0.0.0"`, porta `9099`, `"ui": { "enabled": false }`), projeto `demo-todolist`, 100% offline.
-   - `api`: target `api-dev` (**Go 1.27** + **`air`** com `tmp_dir = "/tmp/air"`, binário `/tmp/air/api`, `poll = true`, `poll_interval = 500`, `send_interrupt = true`, `kill_delay = "500ms"`), conectado a `postgres` e **`FIREBASE_AUTH_EMULATOR_HOST=firebase-auth:9099`** (sem `http://`).
-   - `web`: target `web-dev` (`node:26-slim` + `pnpm` v10+ com `onlyBuiltDependencies`) rodando `pnpm exec vp dev` (`API_INTERNAL_URL=http://api:3001`, `FIREBASE_AUTH_EMULATOR_PUBLIC_URL=http://localhost:9099`, `nitro({ devServer: { accessControl: false } })`, `server.host: true` e `server.allowedHosts: ['localhost', '127.0.0.1', 'web']`).
+   - `api`: target `api-dev` (**Go 1.27** + **`air`** com `tmp_dir = "/tmp/air"`, **`entrypoint = ["/tmp/air/api"]`** em vez do deprecated `build.bin`, `poll = true`, `poll_interval = 500`, `send_interrupt = true`, `kill_delay = "500ms"`), conectado a `postgres` e **`FIREBASE_AUTH_EMULATOR_HOST=firebase-auth:9099`** (sem `http://`).
+   - `web`: target `web-dev` (`node:26-slim` + `pnpm@10.x` com `onlyBuiltDependencies`, `minimumReleaseAge` e `blockExoticSubdeps`) rodando `pnpm exec vp dev` (`API_INTERNAL_URL=http://api:3001`, `FIREBASE_AUTH_EMULATOR_PUBLIC_URL=http://localhost:9099`, `nitro({ devServer: { accessControl: false } })`, `server.host: true` e `server.allowedHosts: ['localhost', '127.0.0.1', 'web']`).
    - `cli` (`profiles: ["tools"]`): target `workspace` (**Go 1.27 + `gopls` + `golangci-lint` v2 + `sqlc` + `gremlins@v0.10.0` + Node 26 LTS + pnpm**) com **`NODE_OPTIONS=--max-old-space-size=2048`** para testes e mutação (evitando OOM do StrykerJS, enquanto `docker/web.Dockerfile` mantém `384` em produção).
    - Perfil `prod` (`./dev prod` → `docker compose --profile prod up --build postgres firebase-auth migrate api-prod web-prod`): valida localmente **exatamente as imagens de produção**, mantendo `PORT=8080` interno nos containers mapeados para `4001:8080` (`api-prod`) e `4000:8080` (`web-prod`) no host, com `API_INTERNAL_URL=http://api-prod:8080`, `CLOUD_RUN_IAM_AUTH=false`, `TRUST_EDGE_PROXY=false` e healthchecks nativos sem `curl`.
 3. **Banco de testes em arquivo separado (`compose.test.yaml`):**
@@ -58,9 +59,9 @@ Decisões formalizadas em [ADR-001](./05-adrs/ADR-001-monorepo-hibrido-e-docker-
      - `./dev test:mutate` — mutação rápida pré-PR nas duas pontas: Go `apps/api/scripts/run-gremlins-diff.sh origin/main` + Web `NODE_OPTIONS=--max-old-space-size=2048 pnpm --dir apps/web test:mutate` (`--incremental` + `scripts/check-mutation-thresholds.mjs`);
      - `./dev test:mutate:full` — mutação completa limpa (idêntica à `main`/semanal): Go `GOWORK=off gremlins unleash --schemata` + Web `pnpm --dir apps/web test:mutate:full` (`--incremental --force` + `check-mutation-thresholds.mjs`);
      - `./dev test:mutate:api [args...]` / `./dev test:mutate:web [glob]` — mutação focada em pacote ou arquivo durante TDD.
-   - **Gate Completo Pré-PR (`./dev verify`):** `golangci-lint fmt --diff` + `golangci-lint run` (15+ regras `depguard`) + `sqlc generate && git diff --exit-code apps/api/internal/features/` + `--export-openapi` sync + `./dev test:cov` + `./dev test:fuzz` + `./dev test:int` + Web `vp check` + `check:arch` (20 regras) + OpenAPI SDK sync + `vp build` + `./dev test:ssr` + `./dev test:mutate`.
-6. **Dev Container Único (`.devcontainer/`):**
-   - Usa target `workspace` (`sleep infinity`, `init: true`), entregando **`gopls` (via `go.work`)**, `golangci-lint` v2, `sqlc`, `gremlins@v0.10.0` e **TypeScript/Oxlint** no Zed e no VS Code (`golang.go` MIT). Validar o path relativo de `dockerComposeFile` no Zed já na Subetapa 1.1 (com fallback para Dockerfile fino em `.devcontainer/` se necessário).
+   - **Gate Completo Pré-PR (`./dev verify`):** `GOWORK=off golangci-lint fmt --diff` + `GOWORK=off golangci-lint run` (15+ regras `depguard` com `**/`) + `sqlc generate && git diff --exit-code apps/api/internal/features/` + `--export-openapi` sync + `./dev test:cov` + `./dev test:fuzz` + `./dev test:int` + Web `vp check` + `check:arch` (20 regras) + OpenAPI SDK sync + `vp build` + `./dev test:ssr` + `./dev test:mutate`.
+6. **Dev Container Único Desacoplado para Zed e VS Code (`.devcontainer/`):**
+   - Desacoplado do `../compose.yaml` principal (evitando bugs de `profiles:` e caminhos relativos no parser do Zed): usa `"name": "todolist"` + target `workspace` (`gopls` via `go.work`, `golangci-lint@v2.16.0`, `sqlc@v1.32.0`, `gremlins@v0.10.0`, Node 26 LTS + `pnpm@10.x`), montando `todolist_go_pkg_mod`, `todolist_go_build_cache` e `todolist_pnpm_store` com `runArgs: ["--init", "--network=todolist_default"]`. `./dev up` permanece dono único dos serviços.
 
 ---
 
@@ -69,12 +70,9 @@ Decisões formalizadas em [ADR-001](./05-adrs/ADR-001-monorepo-hibrido-e-docker-
 Construída por **dois Dockerfiles multi-stage dedicados** (`docker/api.Dockerfile` e `docker/web.Dockerfile`) com cache mounts BuildKit (`--mount=type=cache`) para Go e pnpm — **excluindo totalmente ferramentas de teste e mutação (`gremlins`, `stryker`, `vitest`, `jsdom`)**:
 
 1. **`docker/api.Dockerfile` (Go 1.27, binário estático, não-root, PID 1, `linux/amd64`):**
-   - Estágio `builder`: mesma versão patch **`golang:1.27.x-trixie`** (ou `bookworm`, compartilhando layer cache com `dev.Dockerfile`), `ENV GOWORK=off`, compilando `CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o /out/api ./cmd/api` (embutindo migrations SQL via `//go:embed`).
-   - Estágio final `runner`: **`gcr.io/distroless/static-debian12:nonroot`** (ou `static-debian13:nonroot` — inclui `ca-certificates`, `tzdata` e usuário `nonroot` UID `65532`, ~20 MB totais!), expondo `ENTRYPOINT ["/api"]`.
-   - O mesmo binário executa **`--migrate`** (no **Cloud Run Job `api-migrate`** usando `DATABASE_DIRECT_URL`) e **`--healthcheck`** (lendo `os.Getenv("PORT")` com fallback `8080`, dispensando `curl`/`wget`).
+   - Imagens base pinadas por **digest `@sha256:...`** (atualizadas automaticamente pelo Dependabot `docker`): `builder` em `golang:1.27.5-trixie@sha256:...` (`ENV GOWORK=off`, `CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o /out/api ./cmd/api`) e `runner` em **`gcr.io/distroless/static-debian12:nonroot@sha256:...`** (~20 MB totais, `ENTRYPOINT ["/api"]`, `--migrate` e `--healthcheck`).
 2. **`docker/web.Dockerfile` (Node 26 LTS, não-root, PID 1, `linux/amd64`):**
-   - Estágio `builder`: `node:26-slim` + `pnpm`, instala dependências de `apps/web` com `--frozen-lockfile` e gera `.output/` via `pnpm exec vp build` (**proibição de `VITE_*` dependentes de ambiente**).
-   - Estágio final `runner`: **`node:26-slim`**, usuário não-root `node`, copiando **apenas `.output/`** (zero `node_modules` e zero `pnpm`), `NODE_OPTIONS=--max-old-space-size=384`, `HOST=0.0.0.0`, `PORT=8080`, healthcheck validando status `2xx` via `node -e "fetch('http://127.0.0.1:'+(process.env.PORT||8080)+'/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"` e `CMD ["node", ".output/server/index.mjs"]`.
+   - Imagens base pinadas por **digest `@sha256:...`** (`node:26-slim@sha256:...`): estágio `builder` instala **`pnpm@10.x` via `npm install -g`** (sem Corepack), roda `pnpm install --frozen-lockfile` e `pnpm exec vp build` (**zero `VITE_*`**); estágio final `runner` copia **apenas `.output/`** (zero `node_modules`), `NODE_OPTIONS=--max-old-space-size=384`, `HOST=0.0.0.0`, `PORT=8080`, healthcheck validando `r.ok` e `CMD ["node", ".output/server/index.mjs"]`.
 3. **Graceful Shutdown e Saúde ([ADR-014](./05-adrs/ADR-014-observabilidade-slog-healthchecks-e-shutdown.md)):**
    - Processo principal como **PID 1** em ambos os containers (`/api` e `node`), encerrando limpo no `SIGTERM`/`SIGINT` com saída `0` (`srv.Shutdown(8s)` + `pool.Close()` no Go antes do `SIGKILL` de 10s do Cloud Run).
    - Probes no Google Cloud Run apontam para `GET /health` (API) e `GET /api/health` (Web); `GET /health/ready` é exclusivo para checagem pontual/pós-deploy (nunca monitoração contínua, preservando o *scale-to-zero* do Neon).
@@ -112,9 +110,9 @@ flowchart TB
         FB["Firebase Auth\n(Projeto Staging / Projeto Prod — Authorized domains configurados)"]
     end
 
-    subgraph Neon["Neon aws-us-east-1 (Serverless PostgreSQL 18 — Free Tier $0)"]
-        NeonStg[("Branch: staging\n(Pooled -> sa-api | Direct -> sa-migrate)")]
-        NeonProd[("Branch: main\n(Pooled -> sa-api | Direct -> sa-migrate)")]
+    subgraph Neon["2 Projetos Neon aws-us-east-1 (Serverless PostgreSQL 18 — Cotas Independentes $0)"]
+        NeonStg[("Projeto: todolist-staging\n(100 CU-h | 1 GB | 6h PITR)")]
+        NeonProd[("Projeto: todolist-prod\n(100 CU-h | 1 GB | 6h PITR)")]
     end
 
     GHCR -. "1. update --image=...@sha256:... (Job -> api -> web)" .-> JobStg
@@ -138,9 +136,10 @@ flowchart TB
 | Componente | Tier Gratuito / Região | Proteção de Custos e Flags |
 | --- | --- | --- |
 | **GitHub Actions + GHCR** | **\$0** (repositório público) | Tornar pacotes públicos no bootstrap; deploy por **`@sha256:...`** elimina cache de 1h no Cloud Run e evita o teto de 500 MB do Artifact Registry. |
-| **Google Cloud Run (`api`, `web`, `migrate`)** | **\$0** no **Always Free** em **`us-east1` (Tier 1)** (evitar `southamerica-east1` Tier 2 que custa 20–40% mais) | Cartão no billing GCP + **Budget Alerts** (\$1/\$5/\$10); Services: `--min-instances=0`, `--max-instances=2` (`staging`) / `5` (`prod`), `--memory=256Mi` (API) / `512Mi` (Web), `--cpu-boost`, `--timeout=60s`, startup/liveness probes em `/health` e `/api/health`; Job: `--tasks=1`, `--max-retries=0`, `--task-timeout=300s`, `--args="--migrate"`. |
-| **Firebase Authentication** | **\$0** até **50.000 MAUs/mês** | Projetos separados (`staging`/`production`), cadastrar domínios canônicos em **Authorized domains** + callback `https://<authDomain>/__/auth/handler` no Google/GitHub OAuth; Emulator offline no Docker. |
-| **Neon (PostgreSQL 18)** | **\$0** no Free Tier em **`aws-us-east-1`** (sem cartão) | Branches `staging` e `main` com *scale-to-zero*; nunca apontar monitoração contínua para `/health/ready`. |
+| **Google Cloud Run (`api`, `web`, `migrate`)** | **\$0** no **Always Free** em **`us-east1` (Tier 1)** | **Budget Alerts** (\$1/\$5/\$10 Real + Forecasted — *apenas notificam, não param billing!*) + 4 alertas gratuitos no Cloud Monitoring; **Job `api-migrate`:** `--execution-environment=gen2 --memory=512Mi --cpu=1 --tasks=1 --max-retries=0 --task-timeout=300s --args="--migrate"`; **API:** `--execution-environment=gen1 --memory=256Mi --cpu=1 --cpu-boost --cpu-throttling --concurrency=40 --min-instances=0 --max-instances=1` (`staging`)/`5` (`prod`), probes `2s`/`30s`; **Web:** `--execution-environment=gen2 --memory=512Mi --cpu=1 --cpu-boost --cpu-throttling --concurrency=20 --min-instances=0 --max-instances=1` (`staging`)/`5` (`prod`), probes `2s`/`30s`. |
+| **Firebase Authentication** | **\$0** até **50.000 MAUs/mês** (plano Spark) | Projetos separados (`staging`/`production`), restringir `FIREBASE_PUBLIC_API_KEY` por API (Identity Toolkit + Token Service) e HTTP referrers no GCP Console, cadastrar Authorized domains + callback `/__/auth/handler`; manter Spark ou cota diária (App Check obrigatório apenas se migrar para Blaze). |
+| **Neon (2 Projetos PostgreSQL 18)** | **\$0** em **`aws-us-east-1`** (`todolist-staging` e `todolist-prod`) | **100 CU-hours/mês, 1 GB storage e 6h PITR independentes por projeto** (5 min *scale-to-zero*); nunca apontar Uptime Checks para `/health/ready` ou `/lists`; backup lógico pré-migration via `docker run --rm postgres:18-alpine pg_dump --format=custom --no-owner "$DATABASE_DIRECT_URL" > backup.dump`. |
+| **Google Secret Manager** | **\$0** até **6 versões ativas** | Pinar secrets por versão explícita (`--set-secrets=DATABASE_URL=...:1`, nunca `:latest`); na rotação sem downtime (5 passos), dropar role antiga no Neon e executar `gcloud secrets versions destroy <antiga>` para manter ≤ 6 versões. |
 | **Alunos sem cartão de crédito** | **\$0** 100% local | `./dev prod` executa o stack completo de produção (Go `distroless` + Nitro + Postgres 18 + Firebase Emulator) no Docker local. |
 
 ### Regras Operacionais de Bootstrap, IAM, CD e Promoção ([ADR-016](./05-adrs/ADR-016-ci-cd-ghcr-e-google-cloud-run.md))

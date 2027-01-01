@@ -20,11 +20,11 @@ Bem-vindo à base central de documentação do projeto. Esta documentação é t
 | [03 — Arquitetura e Stack](./03-arquitetura-e-stack.md) | Go 1.27 + Chi + Huma v2, Clean Arch em 4 anéis + DDD funcional no Frontend (`src/app/`, `src/shared/{kernel,server,api}`), OpenAPI 3.1 atrás de ACLs e monorepo híbrido | Planejamento aprovado |
 | [04 — Ambiente Docker e Deploy](./04-ambiente-docker-e-deploy.md) | Regra Docker-first (`dev.Dockerfile` glibc + `gremlins@v0.10.0`, Postgres 18, Firebase Auth Emulator), catálogo `./dev`, Dev Container (`gopls`), GHCR e Google Cloud Run + Neon | Planejamento aprovado |
 | [05 — ADRs](./05-adrs/README.md) | Architecture Decision Records (ADR-001 a ADR-018) | Em evolução contínua |
-| [06 — Plano Didático do Curso](./06-plano-didatico-curso.md) | Princípios pedagógicos, tags por aula e trilha de módulos em 3 ciclos sem retrabalho (com PoC de mutação já na 1.2) | Alinhado à v1 |
-| [07 — Status, Roadmap e DoD](./07-decisoes-pendentes-e-proximos-passos.md) | Checklist consolidado, 5 etapas (13 subetapas definitivas) e Definição de Pronto | Planejamento aprovado |
+| [06 — Plano Didático do Curso](./06-plano-didatico-curso.md) | Princípios pedagógicos, tags por aula e trilha de módulos em 3 ciclos sem retrabalho (Gates de PoC em `1.2` Go e `1.3` Web) | Alinhado à v1 |
+| [07 — Status, Roadmap e DoD](./07-decisoes-pendentes-e-proximos-passos.md) | Checklist consolidado, 5 etapas (**15 subetapas** definitivas) e Definição de Pronto | Planejamento aprovado |
 | [08 — UI, Testes e CI/CD](./08-ui-testes-e-ci-cd.md) | Telas da v1, 15 SVGs 2D, Demo em `src/app/demo/`, pirâmide de testes + **mutation testing multi-camada** (`gremlins` + `StrykerJS` + `go test -fuzz` + Vitest `unit`/`ui`/`ssr`) e CI em 6 jobs | Planejamento aprovado |
 | [09 — Padrões de Produção e Engenharia](./09-padroes-de-producao-e-engenharia.md) | 15+ regras `depguard`, 4 fitness functions, 20 regras `dependency-cruiser`, CSP nonce, Cloud Run IAM, `log/slog`, `/health/ready`, Graceful Shutdown e fluxo Git | Planejamento aprovado |
-| [10 — Progresso das Etapas](./10-progresso-das-etapas.md) | Diário vivo das 13 subetapas (`1.1`–`5.2`) e ponto exato de retomada entre sessões | Ativo |
+| [10 — Progresso das Etapas](./10-progresso-das-etapas.md) | Diário vivo das **15 subetapas** (`1.1`–`5.2`) e ponto exato de retomada entre sessões | Ativo |
 | [Glossário (Linguagem Ubíqua)](./glossary.md) | Mapeamento oficial PT-BR ↔ código em inglês (DDD, portas, ACLs, testes e mutação) | Ativo |
 | [Catálogo de Códigos de Erro](./error-codes.md) | Códigos estáveis `ApiErrorCode` (`internal/app/error_catalog.go` → `apps/web/src/app/error-catalog.ts`), `AuthErrorCode` (ACL Firebase) e `DemoLimitErrorCode` | Ativo |
 | [Go 1.27 + Chi para Devs TS](./go-para-devs-ts.md) | Guia prático de transição de TypeScript para Go 1.27, Clean Arch + DDD, `tx.Transactor`, `sqlc` multi-pacote, Huma v2, `gremlins` e `go test -fuzz` | Ativo |

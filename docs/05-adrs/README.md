@@ -35,7 +35,7 @@ No nosso projeto, os ADRs cumprem dois papéis:
 | [ADR-015](./ADR-015-estrategia-testes-go-e-vitest-projects.md) | Estratégia Completa de Testes e Mutation Testing Multi-Camada (`gremlins`, `StrykerJS` e Vitest Projects) | Aceito | 2027-01-01 |
 | [ADR-016](./ADR-016-ci-cd-ghcr-e-google-cloud-run.md) | CI/CD no GitHub Actions, Jobs de Mutação, GHCR, Homologação (`staging`) e Promoção Imutável no Google Cloud Run | Aceito | 2027-01-01 |
 | [ADR-017](./ADR-017-fluxo-git-idioma-seed-e-glossario.md) | Fluxo Git (Ruleset + Squash Merge), Idioma do Código, Glossário e Seed Seguro | Aceito | 2027-01-01 |
-| [ADR-018](./ADR-018-documentacao-continua-e-didatica.md) | Documentação Contínua, Plano Didático em 3 Ciclos e Execução em 13 Subetapas Sem Retrabalho | Aceito | 2027-01-01 |
+| [ADR-018](./ADR-018-documentacao-continua-e-didatica.md) | Documentação Contínua, Plano Didático em 3 Ciclos e Execução em 15 Subetapas Sem Retrabalho | Aceito | 2027-01-01 |
 
 ---
 
