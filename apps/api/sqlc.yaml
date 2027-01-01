@@ -1,0 +1,52 @@
+version: "2"
+sql:
+  - engine: "postgresql"
+    schema: "db/migrations"
+    queries: "db/queries/auth.sql"
+    gen:
+      go:
+        package: "sqlcgen"
+        out: "internal/features/auth/infra/postgres/sqlcgen"
+        sql_package: "pgx/v5"
+        emit_interface: false
+        emit_empty_slices: true
+        overrides:
+          - db_type: "timestamptz"
+            go_type: "time.Time"
+
+  - engine: "postgresql"
+    schema: "db/migrations"
+    queries: "db/queries/lists.sql"
+    gen:
+      go:
+        package: "sqlcgen"
+        out: "internal/features/lists/infra/postgres/sqlcgen"
+        sql_package: "pgx/v5"
+        emit_interface: false
+        emit_empty_slices: true
+        overrides:
+          - db_type: "timestamptz"
+            go_type: "time.Time"
+          - db_type: "uuid"
+            go_type: "github.com/google/uuid.UUID"
+
+  - engine: "postgresql"
+    schema: "db/migrations"
+    queries: "db/queries/tasks.sql"
+    gen:
+      go:
+        package: "sqlcgen"
+        out: "internal/features/tasks/infra/postgres/sqlcgen"
+        sql_package: "pgx/v5"
+        emit_interface: false
+        emit_empty_slices: true
+        overrides:
+          - db_type: "timestamptz"
+            go_type: "time.Time"
+          - db_type: "uuid"
+            go_type: "github.com/google/uuid.UUID"
+          - db_type: "text"
+            nullable: true
+            go_type:
+              type: "string"
+              pointer: true

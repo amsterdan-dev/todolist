@@ -74,11 +74,11 @@ switch ($Cmd) {
     Invoke-Cli "cd /workspace/apps/api && ./scripts/run-gremlins-diff.sh origin/main && cd /workspace/apps/web && NODE_OPTIONS=--max-old-space-size=2048 pnpm run test:mutate"
   }
   "test:mutate:full" {
-    Invoke-Cli "cd /workspace/apps/api && GOWORK=off gremlins unleash --schemata && cd /workspace/apps/web && NODE_OPTIONS=--max-old-space-size=2048 pnpm run test:mutate:full"
+    Invoke-Cli "cd /workspace/apps/api && mkdir -p reports && GOWORK=off gremlins unleash --schemata && cd /workspace/apps/web && NODE_OPTIONS=--max-old-space-size=2048 pnpm run test:mutate:full"
   }
   "test:mutate:api" {
     $Extra = $Rest -join " "
-    Invoke-Cli "cd /workspace/apps/api && GOWORK=off gremlins unleash --schemata $Extra"
+    Invoke-Cli "cd /workspace/apps/api && mkdir -p reports && GOWORK=off gremlins unleash --schemata $Extra"
   }
   "test:mutate:web" {
     if ($Rest.Count -gt 0) {

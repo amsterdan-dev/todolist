@@ -1,0 +1,435 @@
+version: "2"
+
+run:
+  timeout: 5m
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/amsterdan-dev/todolist/apps/api
+  exclusions:
+    paths:
+      - internal/features/.*/infra/postgres/sqlcgen/.*
+
+linters:
+  default: none
+  enable:
+    - errcheck
+    - govet
+    - staticcheck
+    - unused
+    - ineffassign
+    - gosec
+    - errorlint
+    - revive
+    - misspell
+    - cyclop
+    - funlen
+    - exhaustive
+    - nilerr
+    - bodyclose
+    - noctx
+    - depguard
+
+  settings:
+    govet:
+      enable:
+        - nilness
+        - unusedwrite
+    exhaustive:
+      default-signifies-exhaustive: false
+    funlen:
+      lines: 45
+      statements: 30
+    cyclop:
+      max-complexity: 10
+    depguard:
+      rules:
+        # =====================================================================
+        # 1. SHARED KERNEL (internal/shared/** — ZERO INFRA/HTTP/DB/OS)
+        # =====================================================================
+        shared-domainerr-pure:
+          list-mode: strict
+          files:
+            - "**/internal/shared/domainerr/{**/,}*.go"
+          allow:
+            - "$gostd"
+            - "github.com/amsterdan-dev/todolist/apps/api/internal/shared/domainerr"
+          deny:
+            - pkg: "net/http"
+              desc: "domainerr must not depend on HTTP types or status codes"
+            - pkg: "database/sql"
+              desc: "domainerr must not depend on SQL"
+            - pkg: "encoding/json"
+              desc: "domainerr must not couple to JSON serialization"
+            - pkg: "os"
+              desc: "domainerr must remain pure without OS I/O"
+            - pkg: "log/slog"
+              desc: "domainerr must not emit logs"
+
+        shared-domainid-pure:
+          list-mode: strict
+          files:
+            - "**/internal/shared/domainid/{**/,}*.go"
+          allow:
+            - "$gostd"
+            - "github.com/google/uuid"
+            - "github.com/amsterdan-dev/todolist/apps/api/internal/shared/domainid"
+            - "github.com/amsterdan-dev/todolist/apps/api/internal/shared/domainerr"
+          deny:
+            - pkg: "net/http"
+              desc: "domainid must not depend on net/http"
+            - pkg: "database/sql"
+              desc: "domainid must not depend on SQL"
+            - pkg: "encoding/json"
+              desc: "domainid must not couple to JSON serialization"
+            - pkg: "os"
+              desc: "domainid must remain pure"
+            - pkg: "log/slog"
+              desc: "domainid must not emit logs"
+
+        shared-clock-tx-pure:
+          list-mode: strict
+          files:
+            - "**/internal/shared/clock/{**/,}*.go"
+            - "**/internal/shared/tx/{**/,}*.go"
+          allow:
+            - "$gostd"
+            - "github.com/amsterdan-dev/todolist/apps/api/internal/shared/clock"
+            - "github.com/amsterdan-dev/todolist/apps/api/internal/shared/tx"
+          deny:
+            - pkg: "net/http"
+              desc: "clock and tx are pure contracts without HTTP"
+            - pkg: "database/sql"
+              desc: "tx.Transactor must remain SQL-driver agnostic"
+            - pkg: "encoding/json"
+              desc: "clock and tx must not serialize JSON"
+            - pkg: "os"
+              desc: "clock and tx must not perform OS I/O"
+            - pkg: "log/slog"
+              desc: "clock and tx must not emit logs"
+
+        shared-authctx-pure:
+          list-mode: strict
+          files:
+            - "**/internal/shared/authctx/{**/,}*.go"
+          allow:
+            - "$gostd"
+            - "github.com/amsterdan-dev/todolist/apps/api/internal/shared/authctx"
+            - "github.com/amsterdan-dev/todolist/apps/api/internal/shared/domainid"
+          deny:
+            - pkg: "net/http"
+              desc: "authctx propagates domainid.UserID only via context.Context"
+            - pkg: "database/sql"
+              desc: "authctx must not depend on SQL"
+            - pkg: "os"
+              desc: "authctx must not perform OS I/O"
+
+        # =====================================================================
+        # 2. DOMAIN LAYER (LIST-MODE STRICT — ZERO EXTERNAL LIBS, NOT EVEN uuid)
+        # =====================================================================
+        domain-is-pure:
+          list-mode: strict
+          files:
+            - "**/internal/features/*/domain/{**/,}*.go"
+          allow:
+            - "$gostd"
+            - "github.com/amsterdan-dev/todolist/apps/api/internal/shared/domainid"
+            - "github.com/amsterdan-dev/todolist/apps/api/internal/shared/domainerr"
+            - "github.com/amsterdan-dev/todolist/apps/api/internal/features/auth/domain"
+            - "github.com/amsterdan-dev/todolist/apps/api/internal/features/lists/domain"
+            - "github.com/amsterdan-dev/todolist/apps/api/internal/features/tasks/domain"
+          deny:
+            - pkg: "net/http"
+              desc: "domain/ must not import net/http"
+            - pkg: "database/sql"
+              desc: "domain/ must not import database/sql"
+            - pkg: "encoding/json"
+              desc: "domain/ must not couple to JSON (use DTOs in infra/http)"
+            - pkg: "os"
+              desc: "domain/ must remain deterministic without OS I/O"
+            - pkg: "log/slog"
+              desc: "domain/ must not emit logs"
+
+        # =====================================================================
+        # 3. USECASE / APPLICATION LAYER (STRICT PER FEATURE — DEPENDENCY RULE)
+        # =====================================================================
+        usecase-auth-pure:
+          list-mode: strict
+          files:
+            - "**/internal/features/auth/usecase/{**/,}*.go"
+          allow:
+            - "$gostd"
+            - "github.com/amsterdan-dev/todolist/apps/api/internal/features/auth/domain"
+            - "github.com/amsterdan-dev/todolist/apps/api/internal/features/auth/usecase"
+            - "github.com/amsterdan-dev/todolist/apps/api/internal/shared/domainid"
+            - "github.com/amsterdan-dev/todolist/apps/api/internal/shared/domainerr"
+            - "github.com/amsterdan-dev/todolist/apps/api/internal/shared/clock"
+            - "github.com/amsterdan-dev/todolist/apps/api/internal/shared/tx"
+          deny:
+            - pkg: "net/http"
+              desc: "usecase/ must not import net/http"
+            - pkg: "database/sql"
+              desc: "usecase/ must not import database/sql"
+            - pkg: "encoding/json"
+              desc: "usecase/ must not serialize JSON directly"
+            - pkg: "os"
+              desc: "usecase/ must not read env vars or files"
+            - pkg: "log/slog"
+              desc: "usecase/ must not couple directly to infra logging"
+
+        usecase-lists-pure:
+          list-mode: strict
+          files:
+            - "**/internal/features/lists/usecase/{**/,}*.go"
+          allow:
+            - "$gostd"
+            - "github.com/amsterdan-dev/todolist/apps/api/internal/features/lists/domain"
+            - "github.com/amsterdan-dev/todolist/apps/api/internal/features/lists/usecase"
+            - "github.com/amsterdan-dev/todolist/apps/api/internal/shared/domainid"
+            - "github.com/amsterdan-dev/todolist/apps/api/internal/shared/domainerr"
+            - "github.com/amsterdan-dev/todolist/apps/api/internal/shared/clock"
+            - "github.com/amsterdan-dev/todolist/apps/api/internal/shared/tx"
+          deny:
+            - pkg: "net/http"
+              desc: "usecase/ must not import net/http"
+            - pkg: "database/sql"
+              desc: "usecase/ must not import database/sql"
+            - pkg: "encoding/json"
+              desc: "usecase/ must not serialize JSON directly"
+            - pkg: "os"
+              desc: "usecase/ must not read env vars or files"
+            - pkg: "log/slog"
+              desc: "usecase/ must not couple directly to infra logging"
+
+        usecase-tasks-pure:
+          list-mode: strict
+          files:
+            - "**/internal/features/tasks/usecase/{**/,}*.go"
+          allow:
+            - "$gostd"
+            - "github.com/amsterdan-dev/todolist/apps/api/internal/features/tasks/domain"
+            - "github.com/amsterdan-dev/todolist/apps/api/internal/features/tasks/usecase"
+            - "github.com/amsterdan-dev/todolist/apps/api/internal/shared/domainid"
+            - "github.com/amsterdan-dev/todolist/apps/api/internal/shared/domainerr"
+            - "github.com/amsterdan-dev/todolist/apps/api/internal/shared/clock"
+            - "github.com/amsterdan-dev/todolist/apps/api/internal/shared/tx"
+          deny:
+            - pkg: "net/http"
+              desc: "usecase/ must not import net/http"
+            - pkg: "database/sql"
+              desc: "usecase/ must not import database/sql"
+            - pkg: "encoding/json"
+              desc: "usecase/ must not serialize JSON directly"
+            - pkg: "os"
+              desc: "usecase/ must not read env vars or files"
+            - pkg: "log/slog"
+              desc: "usecase/ must not couple directly to infra logging"
+
+        # =====================================================================
+        # 4. FEATURE-BASED ISOLATION (EXPLICIT PER FEATURE — NO BACKREFERENCES)
+        # =====================================================================
+        feature-auth-isolation:
+          list-mode: lax
+          files:
+            - "**/internal/features/auth/{**/,}*.go"
+          deny:
+            - pkg: "github.com/amsterdan-dev/todolist/apps/api/internal/features/lists"
+              desc: "feature auth must never import feature lists"
+            - pkg: "github.com/amsterdan-dev/todolist/apps/api/internal/features/tasks"
+              desc: "feature auth must never import feature tasks"
+            - pkg: "github.com/amsterdan-dev/todolist/apps/api/internal/app"
+              desc: "features must never import the Composition Root internal/app"
+
+        feature-lists-isolation:
+          list-mode: lax
+          files:
+            - "**/internal/features/lists/{**/,}*.go"
+          deny:
+            - pkg: "github.com/amsterdan-dev/todolist/apps/api/internal/features/auth"
+              desc: "feature lists must never import feature auth (use shared/authctx)"
+            - pkg: "github.com/amsterdan-dev/todolist/apps/api/internal/features/tasks"
+              desc: "feature lists must never import feature tasks (use TaskCountsReader port)"
+            - pkg: "github.com/amsterdan-dev/todolist/apps/api/internal/app"
+              desc: "features must never import the Composition Root internal/app"
+
+        feature-tasks-isolation:
+          list-mode: lax
+          files:
+            - "**/internal/features/tasks/{**/,}*.go"
+          deny:
+            - pkg: "github.com/amsterdan-dev/todolist/apps/api/internal/features/auth"
+              desc: "feature tasks must never import feature auth (use shared/authctx)"
+            - pkg: "github.com/amsterdan-dev/todolist/apps/api/internal/features/lists"
+              desc: "feature tasks must never import feature lists (use ListOwnershipChecker port)"
+            - pkg: "github.com/amsterdan-dev/todolist/apps/api/internal/app"
+              desc: "features must never import the Composition Root internal/app"
+
+        # =====================================================================
+        # 5. INFRA ADAPTER SEGREGATION (HTTP vs POSTGRES vs FIREBASE)
+        # =====================================================================
+        infra-http-isolation:
+          list-mode: lax
+          files:
+            - "**/internal/features/*/infra/http/{**/,}*.go"
+          deny:
+            - pkg: "github.com/jackc/pgx"
+              desc: "infra/http must never import pgx"
+            - pkg: "database/sql"
+              desc: "infra/http must never import database/sql"
+            - pkg: "firebase.google.com/go"
+              desc: "infra/http must never import Firebase SDK directly"
+            - pkg: "github.com/amsterdan-dev/todolist/apps/api/internal/platform/db"
+              desc: "infra/http must never import platform/db"
+            - pkg: "github.com/amsterdan-dev/todolist/apps/api/internal/shared/tx"
+              desc: "infra/http must not manage transactions; delegate to usecase/"
+            - pkg: "github.com/amsterdan-dev/todolist/apps/api/internal/features/auth/infra/postgres"
+              desc: "infra/http must not import infra/postgres"
+            - pkg: "github.com/amsterdan-dev/todolist/apps/api/internal/features/auth/infra/firebase"
+              desc: "infra/http must not import infra/firebase"
+            - pkg: "github.com/amsterdan-dev/todolist/apps/api/internal/features/lists/infra/postgres"
+              desc: "infra/http must not import infra/postgres"
+            - pkg: "github.com/amsterdan-dev/todolist/apps/api/internal/features/tasks/infra/postgres"
+              desc: "infra/http must not import infra/postgres"
+            - pkg: "github.com/amsterdan-dev/todolist/apps/api/internal/features/auth/domain"
+              desc: "infra/http crosses the boundary via usecase/ Input/Output DTOs, never domain/"
+            - pkg: "github.com/amsterdan-dev/todolist/apps/api/internal/features/lists/domain"
+              desc: "infra/http crosses the boundary via usecase/ Input/Output DTOs, never domain/"
+            - pkg: "github.com/amsterdan-dev/todolist/apps/api/internal/features/tasks/domain"
+              desc: "infra/http crosses the boundary via usecase/ Input/Output DTOs, never domain/"
+
+        infra-postgres-isolation:
+          list-mode: lax
+          files:
+            - "**/internal/features/*/infra/postgres/{**/,}*.go"
+          deny:
+            - pkg: "net/http"
+              desc: "infra/postgres must not import net/http"
+            - pkg: "github.com/go-chi/chi"
+              desc: "infra/postgres must not import chi"
+            - pkg: "github.com/danielgtaylor/huma"
+              desc: "infra/postgres must not import huma"
+            - pkg: "firebase.google.com/go"
+              desc: "infra/postgres must not import Firebase SDK"
+            - pkg: "github.com/amsterdan-dev/todolist/apps/api/internal/platform/httpapi"
+              desc: "infra/postgres must not import platform/httpapi"
+            - pkg: "github.com/amsterdan-dev/todolist/apps/api/internal/shared/authctx"
+              desc: "infra/postgres must not read HTTP/authctx context"
+            - pkg: "github.com/amsterdan-dev/todolist/apps/api/internal/features/auth/usecase"
+              desc: "infra/postgres implements domain/ ports, never imports usecase/"
+            - pkg: "github.com/amsterdan-dev/todolist/apps/api/internal/features/lists/usecase"
+              desc: "infra/postgres implements domain/ ports, never imports usecase/"
+            - pkg: "github.com/amsterdan-dev/todolist/apps/api/internal/features/tasks/usecase"
+              desc: "infra/postgres implements domain/ ports, never imports usecase/"
+            - pkg: "github.com/amsterdan-dev/todolist/apps/api/internal/features/auth/infra/http"
+              desc: "infra/postgres must not import infra/http"
+            - pkg: "github.com/amsterdan-dev/todolist/apps/api/internal/features/auth/infra/firebase"
+              desc: "infra/postgres must not import infra/firebase"
+            - pkg: "github.com/amsterdan-dev/todolist/apps/api/internal/features/lists/infra/http"
+              desc: "infra/postgres must not import infra/http"
+            - pkg: "github.com/amsterdan-dev/todolist/apps/api/internal/features/tasks/infra/http"
+              desc: "infra/postgres must not import infra/http"
+
+        infra-firebase-isolation:
+          list-mode: lax
+          files:
+            - "**/internal/features/auth/infra/firebase/{**/,}*.go"
+          deny:
+            - pkg: "github.com/jackc/pgx"
+              desc: "infra/firebase must not import pgx"
+            - pkg: "database/sql"
+              desc: "infra/firebase must not import database/sql"
+            - pkg: "github.com/go-chi/chi"
+              desc: "infra/firebase must not import chi"
+            - pkg: "github.com/danielgtaylor/huma"
+              desc: "infra/firebase must not import huma"
+            - pkg: "github.com/amsterdan-dev/todolist/apps/api/internal/platform/db"
+              desc: "infra/firebase must not import platform/db"
+            - pkg: "github.com/amsterdan-dev/todolist/apps/api/internal/shared/tx"
+              desc: "infra/firebase must not import shared/tx"
+            - pkg: "github.com/amsterdan-dev/todolist/apps/api/internal/platform/httpapi"
+              desc: "infra/firebase must not import platform/httpapi"
+            - pkg: "github.com/amsterdan-dev/todolist/apps/api/internal/shared/authctx"
+              desc: "infra/firebase must not import shared/authctx"
+            - pkg: "github.com/amsterdan-dev/todolist/apps/api/internal/features/auth/usecase"
+              desc: "infra/firebase satisfies authuc.IdentityGateway structurally without importing usecase/"
+            - pkg: "github.com/amsterdan-dev/todolist/apps/api/internal/features/auth/infra/postgres"
+              desc: "infra/firebase must not import infra/postgres"
+            - pkg: "github.com/amsterdan-dev/todolist/apps/api/internal/features/auth/infra/http"
+              desc: "infra/firebase must not import infra/http"
+
+        # =====================================================================
+        # 6. FEATURE-AGNOSTIC PLATFORM + INTERNAL SEPARATION
+        # =====================================================================
+        platform-is-feature-agnostic:
+          list-mode: lax
+          files:
+            - "**/internal/platform/{**/,}*.go"
+          deny:
+            - pkg: "github.com/amsterdan-dev/todolist/apps/api/internal/features"
+              desc: "internal/platform must remain 100% feature-agnostic"
+            - pkg: "github.com/amsterdan-dev/todolist/apps/api/internal/app"
+              desc: "internal/platform must never import internal/app"
+            - pkg: "firebase.google.com/go"
+              desc: "Firebase SDK belongs exclusively in internal/features/auth/infra/firebase"
+
+        platform-db-no-http:
+          list-mode: lax
+          files:
+            - "**/internal/platform/db/{**/,}*.go"
+          deny:
+            - pkg: "net/http"
+              desc: "platform/db must not depend on HTTP"
+            - pkg: "github.com/go-chi/chi"
+              desc: "platform/db must not depend on chi"
+            - pkg: "github.com/danielgtaylor/huma"
+              desc: "platform/db must not depend on huma"
+            - pkg: "github.com/amsterdan-dev/todolist/apps/api/internal/platform/httpapi"
+              desc: "platform/db must not depend on httpapi"
+            - pkg: "github.com/amsterdan-dev/todolist/apps/api/internal/shared/authctx"
+              desc: "platform/db must not depend on authctx"
+
+        platform-httpapi-no-db:
+          list-mode: lax
+          files:
+            - "**/internal/platform/httpapi/{**/,}*.go"
+          deny:
+            - pkg: "github.com/jackc/pgx"
+              desc: "platform/httpapi must not depend on pgx"
+            - pkg: "database/sql"
+              desc: "platform/httpapi must not depend on database/sql"
+            - pkg: "github.com/amsterdan-dev/todolist/apps/api/internal/platform/db"
+              desc: "platform/httpapi must not depend on platform/db"
+            - pkg: "github.com/amsterdan-dev/todolist/apps/api/internal/shared/tx"
+              desc: "platform/httpapi must not open transactions"
+
+  exclusions:
+    rules:
+      # Generated sqlc code per feature: exempt style/size only — NEVER disable depguard!
+      - path: internal/features/.*/infra/postgres/sqlcgen/.*
+        linters:
+          - errcheck
+          - govet
+          - staticcheck
+          - unused
+          - ineffassign
+          - gosec
+          - errorlint
+          - revive
+          - misspell
+          - cyclop
+          - funlen
+          - exhaustive
+          - nilerr
+          - bodyclose
+          - noctx
+      # Tests relax size/complexity/gosec only — NEVER disable depguard!
+      - path: _test\.go$
+        linters:
+          - funlen
+          - cyclop
+          - gosec
