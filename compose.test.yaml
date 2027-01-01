@@ -1,0 +1,44 @@
+services:
+  postgres-test:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: todolist
+      POSTGRES_PASSWORD: todolist
+      POSTGRES_DB: todolist_test
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U todolist -d todolist_test"]
+      interval: 2s
+      timeout: 2s
+      retries: 20
+
+  cli-test:
+    build:
+      context: .
+      dockerfile: docker/dev.Dockerfile
+      target: workspace
+    depends_on:
+      postgres-test:
+        condition: service_healthy
+      firebase-auth:
+        condition: service_healthy
+    environment:
+      APP_ENV: test
+      LOG_LEVEL: error
+      NODE_OPTIONS: --max-old-space-size=2048
+      DATABASE_URL: postgres://todolist:todolist@postgres-test:5432/todolist_test?sslmode=disable
+      DATABASE_DIRECT_URL: postgres://todolist:todolist@postgres-test:5432/todolist_test?sslmode=disable
+      FIREBASE_PROJECT_ID: demo-todolist
+      FIREBASE_AUTH_EMULATOR_HOST: firebase-auth:9099
+      APP_URL: http://localhost:3000
+      TRUST_EDGE_PROXY: "false"
+      ALLOW_DB_SEED: "true"
+    volumes:
+      - .:/workspace
+      - go_pkg_mod:/go/pkg/mod
+      - go_build_cache:/home/dev/.cache/go-build
+      - golangci_lint_cache:/home/dev/.cache/golangci-lint
+      - pnpm_store:/pnpm-store
+      - web_node_modules:/workspace/apps/web/node_modules
+    working_dir: /workspace

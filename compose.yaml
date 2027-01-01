@@ -1,0 +1,251 @@
+name: todolist
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-todolist}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-todolist}
+      POSTGRES_DB: ${POSTGRES_DB:-todolist}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-todolist} -d $${POSTGRES_DB:-todolist}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  firebase-auth:
+    build:
+      context: .
+      dockerfile: docker/dev.Dockerfile
+      target: firebase-emulator
+    restart: unless-stopped
+    ports:
+      - "9099:9099"
+    volumes:
+      - ./firebase.json:/workspace/firebase.json:ro
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:9099/').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 3s
+      timeout: 3s
+      retries: 25
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/dev.Dockerfile
+      target: api-dev
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      firebase-auth:
+        condition: service_healthy
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      PORT: ${API_PORT:-3001}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      DATABASE_URL: ${DATABASE_URL:-postgres://todolist:todolist@postgres:5432/todolist?sslmode=disable}
+      DATABASE_DIRECT_URL: ${DATABASE_DIRECT_URL:-postgres://todolist:todolist@postgres:5432/todolist?sslmode=disable}
+      DATABASE_POOL_MAX_CONNS: ${DATABASE_POOL_MAX_CONNS:-5}
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-demo-todolist}
+      FIREBASE_AUTH_EMULATOR_HOST: ${FIREBASE_AUTH_EMULATOR_HOST:-firebase-auth:9099}
+      APP_URL: ${APP_URL:-http://localhost:3000}
+      TRUST_EDGE_PROXY: ${TRUST_EDGE_PROXY:-false}
+      ALLOW_DB_SEED: ${ALLOW_DB_SEED:-true}
+    ports:
+      - "3001:3001"
+    volumes:
+      - .:/workspace
+      - go_pkg_mod:/go/pkg/mod
+      - go_build_cache:/home/dev/.cache/go-build
+      - golangci_lint_cache:/home/dev/.cache/golangci-lint
+    command:
+      - sh
+      - -c
+      - |
+        if [ ! -f /workspace/apps/api/go.mod ]; then
+          echo "[api] Waiting for apps/api scaffold (Subetapa 1.2)..."
+          exec sleep infinity
+        fi
+        cd /workspace/apps/api
+        exec air -c /workspace/apps/api/.air.toml
+
+  web:
+    build:
+      context: .
+      dockerfile: docker/dev.Dockerfile
+      target: web-dev
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_started
+      firebase-auth:
+        condition: service_healthy
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      NODE_ENV: development
+      HOST: 0.0.0.0
+      PORT: ${WEB_PORT:-3000}
+      API_INTERNAL_URL: ${API_INTERNAL_URL:-http://api:3001}
+      APP_URL: ${APP_URL:-http://localhost:3000}
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-demo-todolist}
+      FIREBASE_PUBLIC_API_KEY: ${FIREBASE_PUBLIC_API_KEY:-demo-key}
+      FIREBASE_PUBLIC_AUTH_DOMAIN: ${FIREBASE_PUBLIC_AUTH_DOMAIN:-demo-todolist.firebaseapp.com}
+      FIREBASE_AUTH_EMULATOR_PUBLIC_URL: ${FIREBASE_AUTH_EMULATOR_PUBLIC_URL:-http://localhost:9099}
+      CLOUD_RUN_IAM_AUTH: ${CLOUD_RUN_IAM_AUTH:-false}
+      TRUST_EDGE_PROXY: ${TRUST_EDGE_PROXY:-false}
+    ports:
+      - "3000:3000"
+    volumes:
+      - .:/workspace
+      - pnpm_store:/pnpm-store
+      - web_node_modules:/workspace/apps/web/node_modules
+    command:
+      - sh
+      - -c
+      - |
+        if [ ! -f /workspace/apps/web/package.json ]; then
+          echo "[web] Waiting for apps/web scaffold (Subetapa 1.3)..."
+          exec sleep infinity
+        fi
+        cd /workspace/apps/web
+        pnpm install --prefer-offline
+        exec pnpm exec vp dev --host 0.0.0.0 --port 3000
+
+  cli:
+    profiles: ["tools"]
+    build:
+      context: .
+      dockerfile: docker/dev.Dockerfile
+      target: workspace
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      NODE_OPTIONS: --max-old-space-size=2048
+      DATABASE_URL: ${DATABASE_URL:-postgres://todolist:todolist@postgres:5432/todolist?sslmode=disable}
+      DATABASE_DIRECT_URL: ${DATABASE_DIRECT_URL:-postgres://todolist:todolist@postgres:5432/todolist?sslmode=disable}
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-demo-todolist}
+      FIREBASE_AUTH_EMULATOR_HOST: ${FIREBASE_AUTH_EMULATOR_HOST:-firebase-auth:9099}
+      APP_URL: ${APP_URL:-http://localhost:3000}
+      ALLOW_DB_SEED: ${ALLOW_DB_SEED:-true}
+    volumes:
+      - .:/workspace
+      - go_pkg_mod:/go/pkg/mod
+      - go_build_cache:/home/dev/.cache/go-build
+      - golangci_lint_cache:/home/dev/.cache/golangci-lint
+      - pnpm_store:/pnpm-store
+      - web_node_modules:/workspace/apps/web/node_modules
+    working_dir: /workspace
+    command: ["sleep", "infinity"]
+
+  # ---------------------------------------------------------------------------
+  # Local production preview profile (docker/api.Dockerfile & web.Dockerfile in Subetapa 5.1)
+  # ---------------------------------------------------------------------------
+  migrate:
+    profiles: ["prod"]
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      APP_ENV: staging
+      DATABASE_DIRECT_URL: postgres://todolist:todolist@postgres:5432/todolist?sslmode=disable
+    command: ["--migrate"]
+    restart: "no"
+
+  api-prod:
+    profiles: ["prod"]
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      firebase-auth:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      APP_ENV: staging
+      PORT: 8080
+      LOG_LEVEL: info
+      DATABASE_URL: postgres://todolist:todolist@postgres:5432/todolist?sslmode=disable
+      DATABASE_POOL_MAX_CONNS: 5
+      FIREBASE_PROJECT_ID: demo-todolist
+      FIREBASE_AUTH_EMULATOR_HOST: firebase-auth:9099
+      APP_URL: http://localhost:4000
+      TRUST_EDGE_PROXY: "false"
+    ports:
+      - "4001:8080"
+    healthcheck:
+      test: ["CMD", "/api", "--healthcheck"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  web-prod:
+    profiles: ["prod"]
+    build:
+      context: .
+      dockerfile: docker/web.Dockerfile
+    depends_on:
+      api-prod:
+        condition: service_healthy
+      firebase-auth:
+        condition: service_healthy
+    environment:
+      APP_ENV: staging
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 8080
+      NODE_OPTIONS: --max-old-space-size=384
+      API_INTERNAL_URL: http://api-prod:8080
+      APP_URL: http://localhost:4000
+      FIREBASE_PROJECT_ID: demo-todolist
+      FIREBASE_PUBLIC_API_KEY: demo-key
+      FIREBASE_PUBLIC_AUTH_DOMAIN: demo-todolist.firebaseapp.com
+      FIREBASE_AUTH_EMULATOR_PUBLIC_URL: http://localhost:9099
+      CLOUD_RUN_IAM_AUTH: "false"
+      TRUST_EDGE_PROXY: "false"
+    ports:
+      - "4000:8080"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:'+(process.env.PORT||8080)+'/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres_data:
+  go_pkg_mod:
+  go_build_cache:
+  golangci_lint_cache:
+  pnpm_store:
+  web_node_modules:
