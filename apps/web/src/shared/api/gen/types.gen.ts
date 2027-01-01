@@ -9,7 +9,7 @@ export type ClientOptions = {
  *
  * Stable UPPER_SNAKE_CASE error code returned by the TodoList API.
  */
-export type ApiErrorCode = 'FORBIDDEN' | 'INTERNAL_SERVER_ERROR' | 'INVALID_ID' | 'INVALID_POSITION' | 'INVALID_USER_ID' | 'METHOD_NOT_ALLOWED' | 'NOT_READY' | 'PAYLOAD_TOO_LARGE' | 'TOO_MANY_REQUESTS' | 'UPSTREAM_UNAVAILABLE' | 'VALIDATION_FAILED';
+export type ApiErrorCode = 'EMAIL_NOT_VERIFIED' | 'FORBIDDEN' | 'INTERNAL_SERVER_ERROR' | 'INVALID_AUTH_TOKEN' | 'INVALID_DISPLAY_NAME' | 'INVALID_EMAIL' | 'INVALID_ID' | 'INVALID_POSITION' | 'INVALID_USER_ID' | 'METHOD_NOT_ALLOWED' | 'NOT_READY' | 'PAYLOAD_TOO_LARGE' | 'TOO_MANY_REQUESTS' | 'UNAUTHORIZED' | 'UPSTREAM_UNAVAILABLE' | 'VALIDATION_FAILED';
 
 export type ApiProblemDetails = {
     code: ApiErrorCode;
@@ -19,6 +19,34 @@ export type ApiProblemDetails = {
     status: number;
     title?: string;
     type?: string;
+};
+
+export type Cookie = {
+    Domain: string;
+    Expires: string;
+    HttpOnly: boolean;
+    MaxAge: number;
+    Name: string;
+    Partitioned: boolean;
+    Path: string;
+    Quoted: boolean;
+    Raw: string;
+    RawExpires: string;
+    SameSite: number;
+    Secure: boolean;
+    Unparsed: Array<string> | null;
+    Value: string;
+};
+
+export type CreateSessionRequestBody = {
+    /**
+     * Short-lived Firebase ID token.
+     */
+    idToken: string;
+    /**
+     * Optional display name supplied during sign-up.
+     */
+    name?: string;
 };
 
 export type ErrorDetail = {
@@ -39,6 +67,135 @@ export type ErrorDetail = {
 export type HealthResponseBody = {
     status: string;
 };
+
+export type UserResponse = {
+    email: string;
+    id: string;
+    name: string;
+};
+
+export type GetCurrentUserData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/auth/me';
+};
+
+export type GetCurrentUserErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ApiProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ApiProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ApiProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ApiProblemDetails;
+};
+
+export type GetCurrentUserError = GetCurrentUserErrors[keyof GetCurrentUserErrors];
+
+export type GetCurrentUserResponses = {
+    /**
+     * OK
+     */
+    200: UserResponse;
+};
+
+export type GetCurrentUserResponse = GetCurrentUserResponses[keyof GetCurrentUserResponses];
+
+export type CreateAuthSessionData = {
+    body: CreateSessionRequestBody;
+    path?: never;
+    query?: never;
+    url: '/api/auth/session';
+};
+
+export type CreateAuthSessionErrors = {
+    /**
+     * Bad Request
+     */
+    400: ApiProblemDetails;
+    /**
+     * Unauthorized
+     */
+    401: ApiProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ApiProblemDetails;
+    /**
+     * Request Entity Too Large
+     */
+    413: ApiProblemDetails;
+    /**
+     * Unprocessable Entity
+     */
+    422: ApiProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ApiProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ApiProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ApiProblemDetails;
+};
+
+export type CreateAuthSessionError = CreateAuthSessionErrors[keyof CreateAuthSessionErrors];
+
+export type CreateAuthSessionResponses = {
+    /**
+     * OK
+     */
+    200: UserResponse;
+};
+
+export type CreateAuthSessionResponse = CreateAuthSessionResponses[keyof CreateAuthSessionResponses];
+
+export type SignOutAuthSessionData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/auth/sign-out';
+};
+
+export type SignOutAuthSessionErrors = {
+    /**
+     * Unprocessable Entity
+     */
+    422: ApiProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ApiProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ApiProblemDetails;
+};
+
+export type SignOutAuthSessionError = SignOutAuthSessionErrors[keyof SignOutAuthSessionErrors];
+
+export type SignOutAuthSessionResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type SignOutAuthSessionResponse = SignOutAuthSessionResponses[keyof SignOutAuthSessionResponses];
 
 export type GetHealthData = {
     body?: never;

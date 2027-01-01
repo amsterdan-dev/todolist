@@ -68,6 +68,15 @@ func LoadPort(getenv func(string) string) (int, error) {
 	return port, nil
 }
 
+// LoadMigrateDirectURL reads DATABASE_DIRECT_URL strictly for the --migrate runner.
+func LoadMigrateDirectURL(getenv func(string) string) (string, error) {
+	raw := strings.TrimSpace(getenv(databaseDirectEnvVar))
+	if raw == "" {
+		return "", fmt.Errorf("%s is required for --migrate", databaseDirectEnvVar)
+	}
+	return raw, nil
+}
+
 // LoadServerFromEnv parses and validates ServerConfig using the provided lookup function.
 func LoadServerFromEnv(getenv func(string) string) (ServerConfig, error) {
 	env, err := parseAppEnv(getenv(appEnvVar))

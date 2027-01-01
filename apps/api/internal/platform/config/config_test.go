@@ -43,6 +43,18 @@ func TestLoadPort(t *testing.T) {
 	}
 }
 
+func TestLoadMigrateDirectURL(t *testing.T) {
+	t.Parallel()
+
+	u, err := config.LoadMigrateDirectURL(mapEnv(map[string]string{"DATABASE_DIRECT_URL": "  postgres://host/db  "}))
+	if err != nil || u != "postgres://host/db" {
+		t.Fatalf("got (%q, %v), want (postgres://host/db, nil)", u, err)
+	}
+	if _, err := config.LoadMigrateDirectURL(mapEnv(map[string]string{})); err == nil {
+		t.Fatalf("expected error when DATABASE_DIRECT_URL is missing")
+	}
+}
+
 func TestLoadServerFromEnvDefaults(t *testing.T) {
 	t.Parallel()
 
