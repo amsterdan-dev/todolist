@@ -11,6 +11,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/amsterdan-dev/todolist/apps/api/internal/app"
+	authdomain "github.com/amsterdan-dev/todolist/apps/api/internal/features/auth/domain"
 	"github.com/amsterdan-dev/todolist/apps/api/internal/platform/httpapi"
 	"github.com/amsterdan-dev/todolist/apps/api/internal/shared/domainerr"
 )
@@ -150,7 +151,7 @@ func TestEveryFeatureHasGremlinsPackageThreshold(t *testing.T) {
 	}
 
 	for _, feature := range discoverFeatures(t, root) {
-		for _, sub := range []string{"domain", "usecase", "infra/http"} {
+		for _, sub := range []string{"domain", "usecase", "infra/http", "infra/firebase"} {
 			dir := filepath.Join(root, "internal", "features", feature, filepath.FromSlash(sub))
 			if _, err := os.Stat(dir); err == nil {
 				fullPkg := apiModulePath + "/internal/features/" + feature + "/" + sub
@@ -181,6 +182,8 @@ func TestSQLQueriesRespectFeatureTableOwnership(t *testing.T) {
 		"lists.sql": "lists",
 		"tasks.sql": "tasks",
 	}
+	commentPattern := regexp.MustCompile(`(?m)--.*$`)
+	doUpdateSetPattern := regexp.MustCompile(`(?i)\bDO\s+UPDATE\s+SET\b`)
 	tableRefPattern := regexp.MustCompile(`(?i)\b(?:FROM|JOIN|INTO|UPDATE)\s+([a-z_][a-z0-9_]*)`)
 
 	for _, entry := range entries {
@@ -195,7 +198,8 @@ func TestSQLQueriesRespectFeatureTableOwnership(t *testing.T) {
 		if err != nil {
 			t.Fatalf("read %s: %v", entry.Name(), err)
 		}
-		matches := tableRefPattern.FindAllStringSubmatch(string(content), -1)
+		cleaned := doUpdateSetPattern.ReplaceAllString(commentPattern.ReplaceAllString(string(content), ""), "")
+		matches := tableRefPattern.FindAllStringSubmatch(cleaned, -1)
 		for _, match := range matches {
 			ref := strings.ToLower(match[1])
 			if ref != allowedTable && ref != "unnest" {
@@ -210,7 +214,8 @@ func TestApiErrorCodeCatalogComplete(t *testing.T) {
 	t.Parallel()
 
 	catalog := app.AllErrorCodes()
-	required := append(domainerr.BaseErrorCodes(), httpapi.EdgeErrorCodes()...)
+	required := append(domainerr.BaseErrorCodes(), authdomain.ErrorCodes()...)
+	required = append(required, httpapi.EdgeErrorCodes()...)
 	for _, code := range required {
 		if !slices.Contains(catalog, code) {
 			t.Fatalf("error code %q missing from app.AllErrorCodes()", code)

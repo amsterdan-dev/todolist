@@ -32,6 +32,18 @@ unleash:
       github.com/amsterdan-dev/todolist/apps/api/internal/platform/observability:
         efficacy: 80
         mutant-coverage: 85
+      github.com/amsterdan-dev/todolist/apps/api/internal/features/auth/domain:
+        efficacy: 90
+        mutant-coverage: 95
+      github.com/amsterdan-dev/todolist/apps/api/internal/features/auth/usecase:
+        efficacy: 85
+        mutant-coverage: 90
+      github.com/amsterdan-dev/todolist/apps/api/internal/features/auth/infra/http:
+        efficacy: 80
+        mutant-coverage: 85
+      github.com/amsterdan-dev/todolist/apps/api/internal/features/auth/infra/firebase:
+        efficacy: 80
+        mutant-coverage: 85
 
 mutants:
   arithmetic-base:

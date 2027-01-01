@@ -16,8 +16,12 @@ import (
 	"time"
 
 	"github.com/amsterdan-dev/todolist/apps/api/internal/app"
+	authfirebase "github.com/amsterdan-dev/todolist/apps/api/internal/features/auth/infra/firebase"
+	authpg "github.com/amsterdan-dev/todolist/apps/api/internal/features/auth/infra/postgres"
 	"github.com/amsterdan-dev/todolist/apps/api/internal/platform/config"
+	"github.com/amsterdan-dev/todolist/apps/api/internal/platform/db"
 	"github.com/amsterdan-dev/todolist/apps/api/internal/platform/observability"
+	"github.com/amsterdan-dev/todolist/apps/api/internal/shared/clock"
 )
 
 const (
@@ -27,6 +31,8 @@ const (
 	serverIdleTimeout       = 60 * time.Second
 	serverShutdownTimeout   = 8 * time.Second
 	healthcheckTimeout      = 2 * time.Second
+	migrateTimeout          = 2 * time.Minute
+	initTimeout             = 15 * time.Second
 	dirPerm                 = 0o750
 	filePerm                = 0o600
 )
@@ -55,7 +61,7 @@ func run(args []string) error {
 	case *healthcheck:
 		return runHealthcheck()
 	case *migrate:
-		return errors.New("--migrate is wired in Subetapa 2.1")
+		return runMigrate()
 	case *seed:
 		return errors.New("--seed is wired in Subetapa 3.2")
 	default:
@@ -107,6 +113,16 @@ func runHealthcheck() error {
 	return nil
 }
 
+func runMigrate() error {
+	directURL, err := config.LoadMigrateDirectURL(os.Getenv)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), migrateTimeout)
+	defer cancel()
+	return db.MigrateUp(ctx, directURL)
+}
+
 func runServer() error {
 	cfg, err := config.LoadServerFromEnv(os.Getenv)
 	if err != nil {
@@ -114,10 +130,31 @@ func runServer() error {
 	}
 	logger := observability.NewLogger(os.Stdout, string(cfg.AppEnv), cfg.LogLevel)
 
+	initCtx, cancelInit := context.WithTimeout(context.Background(), initTimeout)
+	defer cancelInit()
+
+	if cfg.DatabaseURL == "" {
+		return errors.New("DATABASE_URL is required")
+	}
+	pool, err := db.NewPool(initCtx, cfg.DatabaseURL, cfg.DatabasePoolMaxConns)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+
+	fbGateway, err := authfirebase.NewSDKGateway(initCtx, cfg.FirebaseProjectID)
+	if err != nil {
+		return err
+	}
+
 	router, _ := app.NewRouter(app.RouterOptions{
-		AppEnv:         string(cfg.AppEnv),
-		TrustEdgeProxy: cfg.TrustEdgeProxy,
-		Logger:         logger,
+		AppEnv:          string(cfg.AppEnv),
+		TrustEdgeProxy:  cfg.TrustEdgeProxy,
+		Logger:          logger,
+		Clock:           clock.System{},
+		ReadyPinger:     pool,
+		UserRepo:        authpg.NewUserRepository(pool),
+		IdentityGateway: fbGateway,
 	})
 
 	srv := &http.Server{
