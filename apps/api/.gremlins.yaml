@@ -1,0 +1,58 @@
+# yaml-language-server: $schema=https://gremlins.dev/0.10/schema/configuration.json
+
+unleash:
+  schemata: true
+  integration: false
+  timeout-coefficient: 5
+  retry-timed-out: true
+  fail-on: "timed-out,errored"
+  test-cpu: 1
+  output: "reports/gremlins.json"
+  exclude-files:
+    - "^cmd/"
+    - "^internal/app/"
+    - "^internal/platform/db/"
+    - "^internal/features/[^/]+/infra/postgres/"
+    - "^internal/features/auth/infra/firebase/sdk_adapter\\.go$"
+    - "^tests/"
+  threshold:
+    efficacy: 80
+    mutant-coverage: 85
+    min-mutants: 0
+    packages:
+      github.com/amsterdan-dev/todolist/apps/api/internal/shared/...:
+        efficacy: 90
+        mutant-coverage: 95
+      github.com/amsterdan-dev/todolist/apps/api/internal/platform/config:
+        efficacy: 80
+        mutant-coverage: 85
+      github.com/amsterdan-dev/todolist/apps/api/internal/platform/httpapi:
+        efficacy: 80
+        mutant-coverage: 85
+      github.com/amsterdan-dev/todolist/apps/api/internal/platform/observability:
+        efficacy: 80
+        mutant-coverage: 85
+
+mutants:
+  arithmetic-base:
+    enabled: true
+  conditionals-boundary:
+    enabled: true
+  conditionals-negation:
+    enabled: true
+  increment-decrement:
+    enabled: true
+  invert-negatives:
+    enabled: true
+  invert-logical:
+    enabled: true
+  invert-assignments:
+    enabled: true
+  invert-loopctrl:
+    enabled: true
+  remove-self-assignments:
+    enabled: true
+  invert-bitwise:
+    enabled: false
+  invert-bwassign:
+    enabled: false

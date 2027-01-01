@@ -64,8 +64,8 @@ RUN go install "github.com/sqlc-dev/sqlc/cmd/sqlc@${SQLC_VERSION}" \
     && go install "github.com/go-gremlins/gremlins/cmd/gremlins@${GREMLINS_VERSION}" \
     && go install "github.com/air-verse/air@${AIR_VERSION}" \
     && go install "golang.org/x/tools/gopls@${GOPLS_VERSION}" \
-    && mkdir -p /go/pkg/mod /home/dev/.cache/go-build /home/dev/.cache/golangci-lint /tmp/air /workspace \
-    && chown -R 1000:1000 /go/pkg/mod /home/dev /tmp/air /workspace
+    && mkdir -p /go/pkg/mod /go/pkg/sumdb /home/dev/.cache/go-build /home/dev/.cache/golangci-lint /tmp/air /workspace \
+    && chown -R 1000:1000 /go/pkg /home/dev /tmp/air /workspace
 
 WORKDIR /workspace
 USER dev
