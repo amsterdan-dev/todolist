@@ -1,43 +1,49 @@
-# ADR-012: Design e Padrões de Código do Frontend (100% Funcional, Composição e `WorkspaceRepository`)
+# ADR-012: Design e Padrões de Código do Frontend (DDD Funcional, Portas Segregadas e Composition Root `src/app/`)
 
 - **Status:** Aceito
 - **Data:** 2027-01-01
 
 ## Contexto
-Para manter o frontend (`apps/web`) coeso, livre de Hydration Mismatches, sem race conditions no SSR, fácil de testar e dentro dos limites do `vp check`, precisamos padronizar o estilo de código React 19 / TypeScript, a hierarquia de estado e o compartilhamento de UI entre o app autenticado e a Demo completa em `localStorage`.
+Para respeitar **Clean Architecture, Feature-Based e DDD irrestritamente** no frontend (`apps/web`) sem introduzir classes artificiais que quebram serialização SSR (`Seroval`) ou ergonomia do React 19, precisamos definir camadas claras dentro de cada feature, segregar portas por Bounded Context (substituindo o antigo `WorkspaceRepository` monolítico), isolar `@hey-api/openapi-ts` e Firebase SDK em ACLs e centralizar a composição em `src/app/`.
 
 ## Decisão
-1. **Componentes 100% Funcionais e Composição:**
-   - Zero class components e zero `React.FC`; usar sempre `export function Component({ ... }: ComponentProps)` com **named exports**.
-   - Em `shared/components/ui/`, preservar compatibilidade com a prop `render={<Button ... />}` do Base UI e `ref` nativo do React 19 (sem `forwardRef` legado).
-   - Preferir composição por `children` e slots (ex.: `<HomePage demoSlot={...} />`) para compor features em `routes/` sem violar `no-cross-feature-imports`.
-   - Proibido usar `useEffect` para derivar estado; calcular valores derivados no render.
-2. **Hierarquia Clara de Estado (Zero Redux / Zustand na v1) e `WorkspaceRepository`:**
-   - **Mesmo TanStack Query e Mesmas `*QueryKey()` em Produção e na Demo:** `features/lists` e `features/tasks` usam uma interface async mínima **`WorkspaceRepository`** em `shared/lib/` sob **os mesmos hooks TanStack Query**, reutilizando exatamente as **`*QueryKey()` geradas pelo `@hey-api/openapi-ts`** (expostas via `shared/api/index.ts`) para garantir zero cache miss e zero *double fetch* após `ensureQueryData` no SSR:
-     - No app autenticado (`/lists`, `/lists/$listId`), `apiWorkspaceRepository` delega para a fachada `shared/api/index.ts` (respeitando `additionalProperties: false` do Huma ao montar payloads `PUT` apenas com campos explícitos do DTO).
-     - Na Home (`/`), `DemoWorkspaceProvider` envolve `<ClientOnly>` + um `QueryClient` isolado + `localStorageWorkspaceRepository` (validado com Zod v4 aceitando `z.uuid()`, operações `getItem`/`setItem` envolvidas em `try/catch` com fallback em memória para Safari privado/`QuotaExceededError`, TTL 7 dias, 5 listas / 20 tarefas) + injeção de navegação (`selectedListId`, `onSelectList`) e filtros (`filters`, `onFiltersChange`) por props/adapter.
-   - **Expiração limpa da sessão de 7 dias (`401 UNAUTHORIZED`):** interceptador em `shared/api/client.ts` (fora de `/api/auth/session` e bootstrap público) executa `queryClient.clear()`, exibe toast amigável e redireciona para `/sign-in?redirect=<path>` validando estritamente caminho relativo seguro (`^\/[^/]`, prevenindo Open Redirect).
-   - **Estado de navegação e filtros (`status`, `priority`, aba `sign-in`/`sign-up` derivada de `pathname`):** **URL Search Params** do TanStack Router (ou estado local injetado na Demo).
-   - **Estado efêmero de UI (diálogos, inputs, hover, ordem temporária de drag):** `useState` local no menor escopo possível.
-3. **Shadcn-First (Base UI), Formulários, Tailwind v4 e Erros pt-BR Tipados:**
-   - Tokens semânticos Tailwind v4 + `cn()` + `cva` (nunca cores soltas quebrando dark mode ou contraste AA).
-   - Formulários com **`<Field>` + Zod v4** padronizados com **`@tanstack/react-form`** (ou helper único mapeando `ApiProblemError.fieldErrors` — normalizados a partir do array `errors` do Huma `422` — para `aria-invalid`, `aria-describedby` e foco no primeiro erro); notificações com **`@base-ui/react/toast`**; links-botão com **`<Link className={buttonVariants(...)}>`**.
-   - Tradução de erros em `shared/lib/error-messages.ts` mantendo 3 mapas distintos e tipados:
-     - `API_ERROR_MESSAGES: Record<ApiErrorCode, string>` (sincronizado 1:1 com `contracts/openapi.json`);
-     - `FIREBASE_AUTH_ERROR_MESSAGES: Record<FirebaseAuthUiError, string>` (erros `auth/*` do Firebase Web SDK);
-     - `DEMO_LIMIT_MESSAGES: Record<DemoLimitError, string>` (limites 5/20 da Demo com CTA para criar conta).
-4. **Nomenclatura e Barrels:**
-   - Arquivos `kebab-case` 100% em inglês (`task-item.tsx`, `use-lists-workspace.ts`); `index.ts` permitido apenas em `features/<feature>/index.ts`, `shared/api/index.ts`, `shared/components/ui/<comp>/index.ts` e `shared/illustrations/index.ts`.
+1. **DDD Funcional 100% React 19 & SSR/Seroval-Safe:**
+   - **Zero classes** em `src/features/**` (travado por `no-restricted-syntax: ClassDeclaration` no Oxlint) e zero `React.FC`; usar sempre `export function Component({ ... }: ComponentProps)` com **named exports** e `ref` nativo do React 19 (preservando `render={<Button ... />}` do Base UI em `shared/components/ui/`).
+   - **Shared Kernel Puro (`src/shared/kernel/`):** zero React, TanStack, Zod, API ou DOM — Branded Value Objects (`UserId`, `ListId`, `TaskId`, `CivilDate`, `PaletteColor` 6 cores AA, `IllustrationKey` 15 chaves), `DomainError<TCode>` + `DomainErrorKind`, `countCodePoints` (`[...s].length`, 100% alinhado ao `utf8.RuneCountInString` do Go), `getTodayCivilDateInTimeZone`, e portas `Clock` / `IdGenerator` (com `new Date()` e `crypto.randomUUID()` proibidos em `kernel/` e `domain/`).
+   - Proibido usar `useEffect` para derivar estado; calcular valores derivados no render; preferir composição por `children` e slots.
+2. **Portas Segregadas por Bounded Context (Substituindo `WorkspaceRepository` Monolítico):**
+   - Cada feature declara sua própria porta no seu `domain/` falando **exclusivamente modelos de domínio `readonly`** (nunca DTOs `@hey-api` nem códigos `auth/*` do Firebase):
+     - `features/lists/domain/`: `TodoList`, `ListSummary`, políticas (`validateListTitle`, `buildListReorderPlan`, `MAX_LISTS_PER_USER = 200`) e porta **`ListRepository`** (`listSummaries`, `getSummaryById`, `create`, `update`, `reorder`, `remove`).
+     - `features/tasks/domain/`: `TodoTask`, `TaskFilters`, `classifyTaskDueDate` (determinístico via cookie `tz`), `filterTasks`, `buildTaskReorderPlan` (`MAX_TASKS_PER_LIST = 500`) e porta **`TaskRepository`** (`listByList`, `create`, `update`, `toggleStatus`, `reorder`, `remove`).
+     - `features/auth/domain/`: `AuthUser`, `OAuthProvider`, `validatePassword` (8–128), `parseSafeRedirectPath` (`^\/[^/]`), `AuthErrorCode` (sem prefixo `auth/`) e porta **`AuthGateway`**.
+     - `features/demo/domain/`: `DemoPolicy` (`DEMO_TTL_MS = 7d`, `5` listas / `20` tarefas, `DemoLimitErrorCode`, `isDemoExpired`) e porta **`DemoStoragePort`**.
+3. **Camada `application/` — Query Keys e Query Options Próprias (Zero SSR Cache Miss + Zero Vazamento OpenAPI):**
+   - `features/{lists,tasks,auth}/application/` definem seus próprios `*QueryKeys` (`listQueryKeys`, `taskQueryKeys`, `authQueryKeys`), `*QueryOptions(repo)` e Providers de porta (`ListRepositoryProvider`, `TaskRepositoryProvider`, `AuthGatewayProvider`).
+   - Os loaders SSR (`routes/_authenticated/lists.tsx`, `lists.$listId.tsx`), os hooks no cliente e a Demo na Home chamam **exatamente as mesmas `*QueryOptions(repo)`** — zero cache miss, zero *double fetch* e zero acoplamento da camada `application/` ao `@hey-api/openapi-ts`!
+   - Estado de navegação e filtros vive em **URL Search Params** nas rotas (ou estado local injetado na Demo); **zero TanStack Router dentro de `src/features/**`** (travado por `no-router-in-features`). Estado efêmero de UI (modais, drag local) fica em `useState`; zero Redux/Zustand na v1.
+4. **Camada `infra/` (ACLs) + Composition Root `src/app/`:**
+   - `features/{lists,tasks}/infra/` (exposto apenas via `infra/index.ts` para `src/app/`): adaptadores HTTP consumindo `src/shared/api/index.ts`, traduzindo DTOs ↔ modelos de domínio (garantindo `PUT` explícito com `null` para `description`/`dueDate` conforme `additionalProperties: false` do Huma v2) e `ApiProblemError` → `DomainError`.
+   - `features/auth/infra/`: único local com `firebase/*` — `firebase-auth-client.ts` (thin singleton `initializeAuth` + `inMemoryPersistence` + `browserPopupRedirectResolver` + guard HMR), `firebase-error-mapper.ts` (ACL `auth/*` → `AuthErrorCode`) e `createFirebaseAuthGateway({ sdk, sessionApi })`.
+   - `features/demo/infra/`: `createBrowserStorageAdapter()` encapsulando `window.localStorage` em `try/catch` com fallback automático em memória (`Map`) para Safari privado/`QuotaExceededError`.
+   - **Composition Root `src/app/`:**
+     - `container.ts`: instancia `HttpListRepository`, `HttpTaskRepository` e `FirebaseAuthGateway` para `RouterContext` + SSR;
+     - `session-expiration.ts`: política central de `401 UNAUTHORIZED` plugada em `QueryCache.onError`/`MutationCache.onError` no `src/router.tsx` (`queryClient.clear()` + toast + redirect via `parseSafeRedirectPath`), deixando `src/shared/api/client.ts` **100% stateless**;
+     - `error-catalog.ts`: mescla `shared/i18n/common-error-messages.ts` + `features/{auth,lists,tasks}/ui/*-error-messages.ts` com **`satisfies Record<ApiErrorCode, string>`** + lookup puro;
+     - `providers/app-providers.tsx` e `layout/authenticated-shell.tsx` (compõe `AppShellHeader` + `useSignOut`);
+     - `app/demo/`: `demo-workspace-store.ts` (Zod v4 `z.uuid()`, TTL 7d, 5/20, cascade, `ListSummary` sobre `DemoStoragePort` + `Clock` + `IdGenerator`), `demo-list-repository.ts`, `demo-task-repository.ts` e `composed-demo-app.tsx` (`<ClientOnly>` + `QueryClient` isolado + slots no `DemoAppFrame`).
+5. **Shadcn-First (Base UI), Formulários, Nomenclatura e Barrels:**
+   - Tokens semânticos Tailwind v4 + `cn()` + `cva`; formulários `<Field>` + Zod v4 (`@tanstack/react-form` ou helper único mapeando `fieldErrors` do Huma `422` para `aria-invalid`/`aria-describedby`); toast `@base-ui/react/toast`; links-botão `<Link className={buttonVariants(...)}>`.
+   - Arquivos `kebab-case` em inglês. Barrels permitidos apenas em `features/<f>/index.ts` (API pública **sem `infra/`**), `features/<f>/infra/index.ts` (exclusivo para `src/app/`), `shared/kernel/index.ts`, `shared/api/index.ts`, `shared/components/ui/<comp>/index.ts` e `shared/illustrations/index.ts`.
 
 ## Consequências
 
 ### Positivas
-- Zero cache miss entre `ensureQueryData` no SSR e hooks das features; zero *crash* em Safari privado na Demo (`try/catch` + fallback em memória).
-- Elimina duplicação de hooks entre produção e Demo e mantém `ApiErrorCode` 100% limpo de regras exclusivas de UI ou Firebase client.
-- Mantém features pequenas dentro de `≤ 150` linhas/arquivo sem artifícios.
+- Zero cross-feature imports, zero TanStack Router em features, zero `@hey-api`/Firebase/`localStorage` vazando para `domain/`, `application/` ou `ui/`.
+- Cada camada (`kernel`, `domain`, `application`, `infra`, `shared/server`, `app/demo`) torna-se 100% testável isoladamente sob Vitest e **StrykerJS v10.x**.
+- Mantém features pequenas dentro de `≤ 150` linhas/arquivo e `≤ 40/80` linhas/função de forma natural.
 
 ### Trade-offs e Pontos de Atenção
-- `ListsWorkspace` e `TasksWorkspace` recebem callbacks de navegação e filtros por props/adapter em vez de acoplar diretamente a `useNavigate()`, o que aumenta ainda mais a testabilidade dos componentes.
+- A composição cross-feature (Home + Demo, header de `/lists/$listId` via `headerSlot`, shell autenticado) exige passar slots/callbacks nas rotas ou em `src/app/`, o que torna as dependências explícitas e fáceis de auditar.
 
 ## Valor Didático (Curso)
-Ensina engenharia frontend moderna: Inversão de Dependência real na UI (`WorkspaceRepository` compartilhando query keys do OpenAPI), tratamento seguro de `401` sem Open Redirect, resiliência a `localStorage` indisponível e mapeamento tipado de erros `422` do Huma v2.
+Mostra como aplicar Clean Architecture e DDD em React 19 moderno **sem OOP forçada**: Branded VOs, portas segregadas, Query Options desacopladas do SDK OpenAPI, ACLs, Composition Root em `src/app/` e composição da Demo por slots.

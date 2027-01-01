@@ -4,7 +4,7 @@
 - **Data:** 2027-01-01
 
 ## Contexto
-Precisamos de uma stack de backend extremamente simples, rápida, com baixo consumo de memória (ideal para **Google Cloud Run** com *scale-to-zero* e *cold start* instantâneo), fortemente tipada e que gere **OpenAPI 3.1** + **RFC 9457 `ProblemDetails`** diretamente a partir das estruturas do código, sem abrir mão da compatibilidade 100% `net/http` do roteador **Chi**.
+Precisamos de uma stack de backend extremamente simples, rápida, com baixo consumo de memória (ideal para **Google Cloud Run** com *scale-to-zero* e *cold start* instantâneo), fortemente tipada e que gere **OpenAPI 3.1** + **RFC 9457 `ProblemDetails`** diretamente a partir das estruturas da borda HTTP, preservando 100% da **Clean Architecture** (sem vazar Huma ou Chi para `domain/` ou `usecase/`) e compatibilidade `net/http` do roteador **Chi**.
 
 ## Decisão
 Adotar **Go 1.27** utilizando **`go-chi/chi/v5`** combinado ao micro-framework **`Huma v2` (`github.com/danielgtaylor/huma/v2` + adapter `humachi`, MIT)**:
@@ -14,8 +14,12 @@ Adotar **Go 1.27** utilizando **`go-chi/chi/v5`** combinado ao micro-framework *
   - Subgrupos autenticados e middlewares de operação usando **`huma.NewGroup(api, ...)` + `grp.UseMiddleware(...)`** com `huma.WriteErr` (em vez de `r.Group` do Chi, que ignora operações Huma).
   - `http.Server` com timeouts explícitos escalonados (`ReadHeaderTimeout: 5s`, `ReadTimeout: 15s`, `WriteTimeout: 30s`, `IdleTimeout: 60s`), `Operation.MaxBodyBytes` nativo do Huma (`413` RFC 9457) e rotas operacionais puras (`/health`, `/health/ready`) direto no `chi.Mux`.
   - Operações `POST` usam `DefaultStatus: http.StatusCreated` (`201`) e outputs de auth emitem cookies via `SetCookie []*http.Cookie \`header:"Set-Cookie"\``.
-- **UUIDv7 e Relógio injetável:** geração de identificadores ordenáveis via **`github.com/google/uuid` (`uuid.NewV7()`)** e abstração mínima `func() time.Time` (padrão `time.Now().UTC()`) injetada nos UseCases para testes determinísticos.
-- **Semântica REST limpa (`PUT` na edição):** `PUT /api/lists/{listId}` e `PUT /api/tasks/{taskId}` recebem todos os campos editáveis do formulário (campos opcionais declarados **sem `,omitempty`** nos DTOs `PUT` para aceitar `null` explicitamente no Huma/OpenAPI 3.1), evitando o bug *tri-state* do `PATCH` em Go.
+- **Fronteira limpa entre `infra/http` e `usecase/`:**
+  - Handlers em `internal/features/*/infra/http/` recebem **interfaces consumidoras mínimas de 1 método** sobre os structs explícitos de **Input/Output DTO** de `usecase/`, e **nunca** importam `domain/` nem `infra/postgres`/`infra/firebase`. Isso permite testar e aplicar mutation testing (`gremlins`) em toda a borda HTTP de forma 100% unitária com **`humatest.New`** e stubs simples.
+  - **`tasksdomain.CivilDate`** permanece 100% puro (apenas stdlib, sem Huma/JSON); na borda HTTP usa-se **`internal/platform/httpapi.CivilDateDTO`** implementando `huma.SchemaProvider` OpenAPI 3.1 nullable explícito (`type: ["string", "null"]`, `format: "date"`).
+- **UUIDv7 e Relógio no Shared Kernel (`internal/shared/`):**
+  - Identificadores encapsulados em **`internal/shared/domainid`** (único pacote do núcleo autorizado a importar `github.com/google/uuid` com `uuid.NewV7()`) e tempo injetado via interface **`internal/shared/clock.Clock`** (`Now() time.Time`, com `clock.System{}`, `clock.Fixed(t)` e `clock.Func(fn)` sempre normalizando `.UTC()`).
+- **Semântica REST limpa (`PUT` na edição):** `PUT /api/lists/{listId}` e `PUT /api/tasks/{taskId}` recebem todos os campos editáveis do formulário (campos opcionais declarados **sem `,omitempty`** nos DTOs `PUT`, como `Description *string` e `DueDate *httpapi.CivilDateDTO`, para aceitar `null` explicitamente no Huma/OpenAPI 3.1), evitando o bug *tri-state* do `PATCH` em Go.
 - **Porta agnóstica para Docker e Google Cloud Run:** leitura opcional de `PORT` (padrão `3001` em dev; `8080` em prod/Cloud Run), escutando em `0.0.0.0:${PORT}`.
 - **Flags CLI embutidas no binário único (`cmd/api`):** `--migrate`, `--export-openapi`, `--seed` e `--healthcheck` (lendo `os.Getenv("PORT")` com fallback `8080`, dispensando `curl`/`wget` no `distroless`).
 
@@ -23,11 +27,11 @@ Adotar **Go 1.27** utilizando **`go-chi/chi/v5`** combinado ao micro-framework *
 
 ### Positivas
 - Binário único estático em `distroless` (~20 MB), *cold start* em dezenas de milissegundos no Google Cloud Run e uso mínimo de RAM.
-- Combina o ecossistema `net/http` do `go-chi/chi` com OpenAPI 3.1 + RFC 9457 + `huma.NewGroup` automáticos do `Huma v2`.
+- Huma v2 e Chi ficam 100% confinados ao Anel 3 (`infra/http` + `platform/httpapi`), garantindo `domain/` e `usecase/` livres de transporte HTTP e permitindo testar handlers via `humatest.New` sem banco.
 - Elimina armadilhas sutis de `chi/middleware.Timeout`, `chi/middleware.RealIP` e `PATCH` *tri-state*.
 
 ### Trade-offs e Pontos de Atenção
 - `PUT` exige que o frontend envie todos os campos editáveis atuais do formulário ao editar uma lista ou tarefa — comportamento já natural nos modais/sheets da UI.
 
 ## Valor Didático (Curso)
-Ensina Go moderno em produção: `net/http` + `go-chi/chi/v5`, contratos OpenAPI 3.1 com `Huma v2` (`huma.NewGroup`, `MaxBodyBytes`, `[]*http.Cookie`), binário estático em `distroless`, `uuid.NewV7()` e flags CLI operacionais no mesmo executável.
+Ensina Go moderno em produção respeitando Clean Architecture: `net/http` + `go-chi/chi/v5`, contratos OpenAPI 3.1 com `Huma v2` (`huma.NewGroup`, `humatest`, `CivilDateDTO`, `MaxBodyBytes`, `[]*http.Cookie`), `clock.Clock`, binário estático em `distroless` e flags CLI operacionais no mesmo executável.

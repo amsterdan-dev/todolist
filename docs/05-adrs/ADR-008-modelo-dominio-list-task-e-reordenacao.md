@@ -1,39 +1,57 @@
-# ADR-008: Modelo de Domínio (`TodoList`/`TodoTask`), IDs UUIDv7 e Reordenação na v1
+# ADR-008: Modelo DDD Completo (`User`/`TodoList`/`TodoTask`), Bounded Contexts, `Rehydrate` e Decisão sobre Domain Events
 
 - **Status:** Aceito
 - **Data:** 2027-01-01
 
 ## Contexto
-Precisamos modelar o domínio (`Usuário → Listas → Tarefas`) de forma rica, segura em tempo de compilação e idiomática em Go, já suportando drag-and-drop concorrente na v1, compatível com **Firebase UID** para usuários, **UUIDv7** para listas/tarefas e isolamento estrito entre features.
+Precisamos modelar o domínio (`Usuário → Listas → Tarefas`) seguindo **DDD estratégico e tático de verdade** (Bounded Contexts, Shared Kernel, Anti-Corruption Layers, Aggregates pequenos ligados apenas por ID, Value Objects imutáveis, fábricas separadas de criação vs. reconstituição, Domain Policies e Domain Repositories) sem burocracia Java, mantendo Go 1.27 idiomático, compatibilidade com **Firebase UID**, **UUIDv7** e drag-and-drop concorrente na v1.
 
 ## Decisão
-1. **Identificadores puros compartilhados (`internal/platform/domainid/`):**
-   - **`UserID` (`string`, `users.id TEXT PK`):** corresponde diretamente ao **Firebase UID** (string opaca até 128 chars), rejeitando string vazia.
-   - **`ListID` e `TaskID` (`type ListID uuid.UUID` / `type TaskID uuid.UUID` distintos):** tipos nomeados distintos sobre **`github.com/google/uuid` (`uuid.NewV7()`)** vivendo em `internal/platform/domainid/` (evita import cruzado entre `tasks/domain` e `lists/domain`). O compilador Go impede passar um `TaskID` onde se espera um `ListID`, e ambos são ordenáveis temporalmente como `uuid` nativo no PostgreSQL 18.
-2. **Entidades ricas puras (`TodoList` e `TodoTask`):**
-   - Structs encapsuladas em `internal/features/{lists,tasks}/domain/` com construtores `NewTodoList(...)` / `NewTodoTask(...)` validando todas as invariantes e retornando `(*T, error)` com `*domainerr.Error`, além de métodos comportamentais idempotentes (`Complete(now)`, `Reopen(now)`, `ToggleStatus(now)`, `UpdateDetails(...)`, `UpdatePosition(...)`).
-   - Regras de texto (validadas por runas UTF-8 via `utf8.RuneCountInString`): `TodoList.Title` (`TrimSpace`, 1–80 caracteres), `TodoTask.Title` (`TrimSpace`, 1–160 caracteres), `TodoTask.Description` (`*string`, opcional, `TrimSpace` com vazio virando `nil`, até 1.000 caracteres).
-   - `Position` como `int` (`>= 0`, validado no domínio + `CHECK (position >= 0)` no PostgreSQL; **nunca** `UNIQUE` sobre `position`).
-   - **Enums fechados tipados:** `TodoTaskStatus` (`pending`/`completed`), `TodoTaskPriority` (`low`/`medium`/`high`), `ListColor` (6 cores AA: `slate`, `blue`, `emerald`, `amber`, `rose`, `violet`) e `ListIllustration` (**15 ilustrações 2D SVG autorais já na v1**).
-   - **`DueDate` como data civil pura (`CivilDate` / `YYYY-MM-DD`, coluna `date` no PostgreSQL):** evita bugs de fuso horário entre servidor UTC e navegador; em DTOs `PUT`, `*CivilDate` é declarado sem `,omitempty` com schema OpenAPI 3.1 nullable explícito (`["string", "null"]`).
-   - **`ListSummary`** projetada no SQL (`LEFT JOIN` / `COUNT(*) FILTER`) trazendo `TotalTasks`, `PendingTasks` e `CompletedTasks` tanto em `GET /api/lists` quanto em `GET /api/lists/{listId}`.
-3. **Ownership anti-enumeração (`404`) e `ON DELETE CASCADE`:**
-   - Qualquer acesso a lista/tarefa inexistente ou de outro usuário retorna **`404`** (`LIST_NOT_FOUND` / `TASK_NOT_FOUND`), evitando IDOR/enumeração.
-   - Exclusão física em cascata no PostgreSQL (`users → lists → tasks`), mapeando eventual violação de FK (`23503` em `pgconn.PgError`) para `404 LIST_NOT_FOUND`.
-4. **Reordenação atômica + Tetos coerentes na criação (v1):**
-   - **Mesmo teto na criação e na reordenação:** máximo **200 listas/usuário** (`LIST_LIMIT_REACHED`, 400) e **500 tarefas/lista** (`TASK_LIMIT_REACHED`, 400), garantindo que a bijeção exata do `Reorder` nunca fique permanentemente quebrada por excesso de itens.
-   - Validação de bijeção exata (sem duplicatas nem IDs ausentes) + **advisory lock transacional `pg_advisory_xact_lock`** (com `SET LOCAL lock_timeout = '5s'`) + atualização em lote via subconsulta com dois `unnest` de 1 argumento (`sqlc`-safe) atualizando **`position` e `updated_at`**.
-   - Fora da v1: mover tarefa entre listas diferentes, trava otimista e Event Dispatcher.
+1. **Bounded Contexts e Context Map:**
+   - **3 Bounded Contexts isolados:** `auth` (Identidade & Sessão), `lists` (Organização de Listas) e `tasks` (Gestão de Tarefas) — **zero imports entre features** e **zero SQL cross-table**.
+   - **Shared Kernel mínimo e 100% puro (`internal/shared/`):** `domainid`, `domainerr`, `clock`, `tx`, `authctx` (apenas `shared/domainid` importa `github.com/google/uuid`).
+   - **Anti-Corruption Layer (ACL):** `internal/features/auth/infra/firebase/` traduz 100% do Firebase Admin SDK para `authdomain.VerifiedIdentity` e `domainerr`.
+   - **Consumer-Driven Ports via Composition Root (`internal/app/`):**
+     - `tasksuc.ListOwnershipChecker` ← atendido estruturalmente por `listsuc.CheckListOwnership` (compartilhando a mesma `pgx.Tx` via `ctx`);
+     - `listsuc.TaskCountsReader` ← atendido via `taskCountsAdapter` sobre `taskspg.TaskCountsQuery` (1 query agrupada `WHERE list_id = ANY($1) GROUP BY list_id` usando o índice `(list_id, status)` — zero N+1, zero `LEFT JOIN` cross-table!).
+2. **Identificadores Imutáveis no Shared Kernel (`internal/shared/domainid/`):**
+   - **Structs imutáveis de campo único não-exportado** (zero alocação extra, estados inválidos irrepresentáveis em compilação — impede `ListID(uuid.Nil)` e `UserID("")`):
+     - `UserID{value string}` (`ParseUserID`: trim, `1..128` chars → `INVALID_USER_ID`, corresponde ao **Firebase UID** em `users.id TEXT PK`);
+     - `ListID{value uuid.UUID}` e `TaskID{value uuid.UUID}` (`NewListID`/`NewTaskID` via `uuid.NewV7()`, `Parse*`, `*FromUUID` rejeitando `uuid.Nil` → `INVALID_ID`, `UUID()`, `String()`, `IsZero()`, `Equal()`).
+   - O compilador Go impede passar um `TaskID` onde se espera um `ListID`, sem acoplar `tasks/domain` a `lists/domain`.
+3. **3 Aggregates Independentes com 2 Fábricas Obrigatórias (`New*` vs `Rehydrate*`) e Campos 100% Não-Exportados:**
+   - **Feature `auth` (`internal/features/auth/domain` — `package authdomain`):**
+     - Aggregate Root `User` (`NewUser`, `RehydrateUser`, `SyncProfile` preservando `DisplayName` existente quando vazio);
+     - Value Objects: `Email` (`INVALID_EMAIL`), `DisplayName` (`1..80` runas UTF-8, `INVALID_DISPLAY_NAME`), `AuthProvider` (`password`/`google.com`/`github.com`), `VerifiedIdentity`;
+     - Domain Policies (`policy.go`): `MaxAuthAge = 5m`, `SessionTTL = 7d`, `ValidateForSession` (`auth_time <= 5m`, `email_verified` para `google.com`, `email != ""` para todos) e `ResolveDisplayName` (fallback `requestedName` → `claimName` → local-part do e-mail);
+     - Repository Port: `UserRepository` (`FindByID` retornando `ErrUserNotFound`, `Upsert`).
+   - **Feature `lists` (`internal/features/lists/domain` — `package listsdomain`):**
+     - Aggregate Root `TodoList` (*nunca contém `[]TodoTask` nem contadores de leitura*): `NewTodoList` (UUIDv7 + defaults `ColorSlate`, `IllustrationSunburst`), `RehydrateTodoList`, `UpdateDetails`, `UpdatePosition`;
+     - Value Objects: `Title` (`TrimSpace`, `1..80` runas UTF-8 via `utf8.RuneCountInString`, `INVALID_LIST_TITLE`), `Color` (6 cores AA: `slate`, `blue`, `emerald`, `amber`, `rose`, `violet`), `Illustration` (**15 ilustrações 2D SVG já na v1**: `sunburst`, `botanical`, `wave`, `mountain`, `rocket`, `books`, `coffee`, `music`, `palette`, `compass`, `lightning`, `garden`, `city`, `paper-plane`, `stars`), `Position` (`>= 0`, `INVALID_POSITION`), `OwnerOrderingState`, `PositionAssignment`;
+     - Domain Policies (`policy.go`): `MaxListsPerUser = 200`, `EnsureWithinLimit` (`LIST_LIMIT_REACHED`), `BuildReorderPlan` (bijeção exata `0..N-1`, `<= 200`, `INVALID_LIST_REORDER`);
+     - Repository Port: `ListRepository` (`LockOwnerOrdering`, `LockOwnerListIDs`, `Create`, `FindByIDAndOwner`, `FindAllByOwner`, `Update`, `SaveOrder`, `Delete`, `ExistsForOwner`).
+   - **Feature `tasks` (`internal/features/tasks/domain` — `package tasksdomain`):**
+     - Aggregate Root `TodoTask` (*ligado a `TodoList` exclusivamente por `domainid.ListID`*): `NewTodoTask` (UUIDv7, `StatusPending`, `completedAt = nil`, default `PriorityMedium`), `RehydrateTodoTask` (**valida obrigatoriamente a invariante `status == StatusCompleted <=> completedAt != nil`**), `Complete` (idempotente), `Reopen` (idempotente), `ToggleStatus`, `UpdateDetails`, `UpdatePosition`;
+     - Value Objects: `Title` (`1..160` runas UTF-8, `INVALID_TASK_TITLE`), `Description` (opcional, `TrimSpace` vazio → `nil`, `<= 1.000` runas UTF-8, `INVALID_TASK_DESCRIPTION`), `Status` (`pending`/`completed`), `Priority` (`low`/`medium`/`high`), **`CivilDate` (`YYYY-MM-DD`, 100% puro stdlib, erro `INVALID_TASK_DUE_DATE`, sem Huma/JSON — borda HTTP usa `httpapi.CivilDateDTO`)**, `Position` (`>= 0`), `ListOrderingState`, `PositionAssignment`, `Filter`;
+     - Domain Policies (`policy.go`): `MaxTasksPerList = 500`, `EnsureWithinLimit` (`TASK_LIMIT_REACHED`), `BuildReorderPlan` (bijeção exata `0..N-1`, `<= 500`, `INVALID_TASK_REORDER`);
+     - Repository Port: `TaskRepository` (`LockListOrdering`, `LockListTaskIDs`, `Create`, `FindByID`, `FindByList`, `Update`, `SaveOrder`, `Delete`).
+4. **Ownership anti-enumeração (`404`), `ON DELETE CASCADE` e Reordenação Atômica:**
+   - Qualquer acesso a lista/tarefa inexistente ou alheia retorna **`404`** (`LIST_NOT_FOUND` / `TASK_NOT_FOUND`), evitando IDOR/enumeração.
+   - Exclusão física em cascata no PostgreSQL (`users → lists → tasks`), traduzindo FK `23503` em `taskspg.Create` para `LIST_NOT_FOUND`.
+   - Mesmo teto coerente no `Create` e no `Reorder` (**200 listas / 500 tarefas**), `Position` com `CHECK (position >= 0)` e **nunca `UNIQUE`**, orquestrado dentro de `tx.Transactor.WithinTx` com locks (`db.RequireTx`) encapsulados em `infra/postgres`.
+5. **Decisão Formal sobre Domain Events (YAGNI em DDD na v1):**
+   - **Não introduzir Event Bus / Domain Events in-process na v1.**
+   - *Justificativa:* na v1 não existem reações assíncronas nem side effects entre agregados (sem lista padrão no cadastro, sem e-mails, sem projeção materializada); o único efeito em cascata (`DeleteList` → tarefas filhas) é garantido atomicamente por `ON DELETE CASCADE` no PostgreSQL. Como toda mutação já ocorre via métodos comportamentais de Aggregates dentro de `tx.Transactor.WithinTx`, uma evolução futura com Domain Events + Transactional Outbox (pós-v1) será 100% aditiva sem retrabalho.
+   - Também fora da v1: mover tarefa entre listas diferentes e trava otimista (`version`).
 
 ## Consequências
 
 ### Positivas
-- Invariantes sempre garantidas pelo domínio em Go com compilação estrita entre `ListID` e `TaskID` e zero import cruzado entre features.
-- Drag-and-drop resistente a concorrência (validado com `go test -race`) e coerente com os limites de criação.
-- `users.id TEXT` (com `users.email` indexado não-único) encaixa perfeitamente no ciclo de vida do Firebase Auth.
+- DDD tático e estratégico completo sem artificialidade: 3 Bounded Contexts, Aggregates pequenos ligados por ID, Value Objects imutáveis que tornam estados inválidos irrepresentáveis, separação `New*` vs `Rehydrate*` e Policies testáveis sob **≥ 90% de eficácia no `gremlins`**.
+- `ListSummary` como projeção CQRS via `listsuc.TaskCountsReader` mantém `TodoList` enxuto e `lists.sql` livre de `LEFT JOIN tasks`.
 
 ### Trade-offs e Pontos de Atenção
-- Reordenar exige enviar todos os IDs daquele escopo (drag-and-drop bloqueado enquanto filtros estiverem ativos; em caso de edição concorrente em duas abas retornando `400 INVALID_*_REORDER`, o frontend faz rollback e `invalidateQueries`).
+- Reordenar exige enviar todos os IDs daquele escopo (drag-and-drop bloqueado enquanto filtros estiverem ativos; em caso de edição concorrente retornando `400 INVALID_*_REORDER`, o frontend faz rollback e `invalidateQueries`).
 
 ## Valor Didático (Curso)
-Ensina modelagem de domínio idiomática em Go: IDs tipados em `domainid/`, validação por runas UTF-8, data civil `YYYY-MM-DD`, invariantes entre `Create` e `Reorder`, tratamento de `pgconn.PgError` (`23503`) e concorrência real com advisory locks.
+Ensina DDD de verdade em Go: Bounded Contexts, Shared Kernel mínimo, structs imutáveis de ID/VO, `New*` vs `Rehydrate*`, Domain Policies, Write Repositories vs CQRS Read Ports e disciplina YAGNI ao adiar Domain Events/Outbox para quando houver motivação real.

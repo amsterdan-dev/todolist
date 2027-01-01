@@ -1,6 +1,6 @@
 # 03 — Arquitetura e Stack Tecnológica
 
-Este documento registra todas as tecnologias definidas para o projeto (**Go 1.27 + Chi v5 + Huma v2** no backend, **TanStack Start / Node 26 LTS** no frontend, **Firebase Auth**, **PostgreSQL 18 / Neon** e **Google Cloud Run**), o padrão **Clean Vertical Slices (Feature-Based Pragmático com Domínio Rico Puro)**, o contrato **OpenAPI 3.1**, o catálogo de endpoints REST, os diagramas de fluxo críticos e a estrutura do monorepo híbrido.
+Este documento registra todas as tecnologias definidas para o projeto (**Go 1.27 + Chi v5 + Huma v2** no backend, **TanStack Start / Node 26 LTS** no frontend, **Firebase Auth**, **PostgreSQL 18 / Neon** e **Google Cloud Run**), a arquitetura de **Clean Architecture + Feature-Based + DDD Irrestritos** em ambas as pontas, o contrato **OpenAPI 3.1**, o catálogo de endpoints REST, os diagramas de fluxo críticos e a estrutura canônica do monorepo híbrido.
 
 ---
 
@@ -9,26 +9,26 @@ Este documento registra todas as tecnologias definidas para o projeto (**Go 1.27
 ```mermaid
 flowchart LR
     subgraph Client["Navegador (Cliente)"]
-        UI["UI React 19 + shadcn/ui (Base UI)\n+ Motion LazyMotion + Firebase Web SDK"]
+        UI["UI React 19 + shadcn/ui (Base UI)\n+ Motion LazyMotion + ACL Firebase Web SDK (features/auth/infra)"]
     end
 
     subgraph Repo["Monorepo Híbrido (orquestrado por ./dev | contratos via OpenAPI 3.1)"]
         subgraph Web["apps/web (Cloud Run Público | Node 26 LTS + Vite+)"]
-            Start["TanStack Start + Nitro v3 SSR\n(src/start.ts CSP nonce + Proxy /api/$ + /api/health)"]
-            ApiClient["@hey-api/openapi-ts (MIT)\n+ TanStack Query + ssr-query"]
-            Start --- ApiClient
+            Start["src/start.ts + src/shared/server/\n(CSP nonce + Proxy /api/$ + /api/health)"]
+            WebApp["src/app/ + features/*/{ui,application,domain,infra}\n(Portas segregadas + ACL @hey-api/openapi-ts)"]
+            Start --- WebApp
         end
 
         OpenAPI["contracts/openapi.json\n(Exportado via --export-openapi)"]
 
         subgraph Api["apps/api (Cloud Run Privado IAM | Go 1.27 + Chi + Huma v2)"]
-            Main["cmd/api + internal/app/\nChi v5 + Huma v2 (OpenAPI 3.1):\n/api/auth/* | /api/lists/* | /api/tasks/*"]
-            Features["internal/features/<feature>/\nhttp -> usecase -> domain (Puro)"]
+            Main["cmd/api + internal/app/ (Composition Root)\nChi v5 + Huma v2 (/api/auth/* | /api/lists/* | /api/tasks/*)"]
+            Features["internal/features/<feature>/\ninfra/http -> usecase (Puro) -> domain (Puro)\ninfra/postgres (sqlcgen isolado) & infra/firebase (ACL)"]
             Main --- Features
         end
 
         Api -. "Huma OpenAPI 3.1" .-> OpenAPI
-        OpenAPI -. "@hey-api/openapi-ts gera src/shared/api/gen/" .-> ApiClient
+        OpenAPI -. "@hey-api/openapi-ts (somente em infra/ e src/app/)" .-> WebApp
     end
 
     FB[("Firebase Auth\n(Emulator em Dev | Google em Prod)")]
@@ -37,8 +37,8 @@ flowchart LR
     UI -->|"Login/OAuth popup (idToken curto)"| FB
     UI <-->|"Mesma origem: SSR e /api/* (Session Cookie HttpOnly)"| Start
     Start <-->|"Cloud Run IAM (OIDC) + Cookie + X-Client-IP + X-Request-Id"| Main
-    Main <-->|"firebase-admin-go (SessionCookie / Verify 4s timeout)"| FB
-    Features <-->|"pgx/v5 (CacheDescribe) + sqlc (Neon Pooled)"| DB
+    Features <-->|"ACL auth/infra/firebase (4s timeout)"| FB
+    Features <-->|"infra/postgres: pgx/v5 (CacheDescribe) + sqlc isolado"| DB
 ```
 
 ---
@@ -50,15 +50,15 @@ flowchart LR
 - **Frontend (`apps/web`):** **TypeScript** + **React 19 padrão** sobre **Node 26 LTS (`node:26-slim`, Active LTS até abr/2029)** + **pnpm v10+** + **Zod v4**.
 
 ### 2.2 Monorepo Híbrido e Orquestração
-- Monorepo híbrido enxuto com `go.work` na raiz (`gopls`), `firebase.json` (`host: 0.0.0.0`), **1 aplicativo JS/TS** (`apps/web`), **1 módulo Go** (`apps/api`) e `contracts/openapi.json` ([ADR-001](./05-adrs/ADR-001-monorepo-hibrido-e-docker-first.md)).
-- **`./dev` e `dev.ps1`** (zero dependências extras) unificam todo o fluxo diário (`./dev up`, `./dev verify`, `./dev test`, `./dev test:int`, `./dev sqlc`, `./dev openapi:gen`, `./dev db:migrate`, `./dev db:seed`, `./dev ui:add`, `./dev prod`), autodetectando host vs. Dev Container (`/.dockerenv`).
+- Monorepo híbrido enxuto com `go.work` na raiz (`gopls`, com `GOWORK=off` em prod, testes e `gremlins`), `firebase.json` (`host: 0.0.0.0`), **1 aplicativo JS/TS** (`apps/web`), **1 módulo Go** (`apps/api`) e `contracts/openapi.json` ([ADR-001](./05-adrs/ADR-001-monorepo-hibrido-e-docker-first.md)).
+- **`./dev` e `dev.ps1`** (zero dependências extras) unificam todo o fluxo diário (`up`, `verify`, `test`, `test:cov`, `test:api`, `test:web`, `test:int`, `test:ssr`, `test:fuzz`, `test:mutate`, `test:mutate:full`, `sqlc`, `openapi:gen`, `db:migrate`, `db:seed`, `ui:add`, `prod`), autodetectando host vs. Dev Container (`/.dockerenv`).
 
-### 2.3 Comunicação Frontend ↔ Backend — OpenAPI 3.1 + `ApiProblemDetails` + Proxy Same-Origin
-- **Fonte da verdade no backend:** **Go 1.27 + `go-chi/chi/v5` + `Huma v2` (`humachi`, MIT)** com `config.CreateHooks = nil` e `SchemasPath = ""` (sem `$schema`/`Link`), grupos autenticados via `huma.NewGroup(...)` + `grp.UseMiddleware(...)`, validação JSON Schema retornando **`422 Unprocessable Entity` (`VALIDATION_FAILED`)** com array `[]*huma.ErrorDetail`, e exportação determinística de **`contracts/openapi.json`** via CLI **`--export-openapi`** (100% offline, sem PostgreSQL nem Firebase).
-- **Documentação interativa em dev:** **Scalar** (`config.DocsRenderer = huma.DocsRendererScalar`) em `/docs` **exclusivamente quando `APP_ENV == "development"`** (fora de `development`, zerar `DocsPath`, `OpenAPIPath` e `SchemasPath`).
-- **Cliente fortemente tipado no frontend (MIT):** **`@hey-api/openapi-ts`** + `@hey-api/client-fetch` + plugin `@tanstack/react-query` gera `apps/web/src/shared/api/gen/` (fachada pública única em `src/shared/api/index.ts`). `shared/api/client.ts` configura `client.setConfig({ fetch: isomorphicFetch })` uma única vez (sem mutar headers globais no SSR), usa `appendResponseHeader('set-cookie', ...)` no servidor e normaliza erros `!res.ok` em **`ApiProblemError extends Error`** (convertendo o array `errors` do Huma para `fieldErrors: Record<string, string[]>`).
-- **Erros padronizados (RFC 9457):** `ApiProblemDetails` implementa `huma.StatusError` + `huma.ContentTypeFilter` (`application/problem+json`) expondo **`code` (`ApiErrorCode` via `huma.SchemaProvider` em `#/components/schemas/ApiErrorCode`)** + `errors`. O enum `ApiErrorCode` trava em compilação `API_ERROR_MESSAGES: Record<ApiErrorCode, string>` em `error-messages.ts` (separado de `FirebaseAuthUiError` e `DemoLimitError`).
-- **Proxy Same-Origin blindado (`/api/$`) no TanStack Start:** allowlist de headers de entrada (removendo `authorization`, **`x-serverless-authorization`**, `proxy-authorization`, `host`, `x-forwarded-*` e `x-client-ip`), allowlist `/api/*` (exceto `/api/health`), anti-traversal, anti-SSRF, `redirect: 'manual'`, `getSetCookie()`, strip `content-encoding`/`content-length`/hop-by-hop, `body`/`duplex: 'half'` apenas em métodos com payload > 0 (`204`/`304` via `new Response(null, ...)`), **Google Cloud Run IAM OIDC Token** (`CLOUD_RUN_IAM_AUTH=true`, single-flight cache até `exp - 5m`), IP **rightmost** de `X-Forwarded-For` enviado em **`X-Client-IP`**, CSRF fail-closed separando rotas JSON vs 0-byte, `Cache-Control: private, no-store` + `Vary: Cookie, Origin`, timeout `25s` e síntese `502`/`503`/`504` em `application/problem+json`.
+### 2.3 Comunicação Frontend ↔ Backend — OpenAPI 3.1 + `ApiProblemDetails` + ACLs + Proxy Same-Origin
+- **Fonte da verdade no backend:** **Go 1.27 + `go-chi/chi/v5` + `Huma v2` (`humachi`, MIT)** em `internal/features/*/infra/http/` (interfaces consumidoras mínimas de 1 método sobre os DTOs de `usecase/`), `config.CreateHooks = nil` e `SchemasPath = ""`, `huma.NewGroup(...)`, validação JSON Schema retornando **`422 Unprocessable Entity` (`VALIDATION_FAILED`)** com `[]*huma.ErrorDetail`, `*httpapi.CivilDateDTO` nullable no `PUT` (mantendo `tasksdomain.CivilDate` puro), e exportação de **`contracts/openapi.json`** via `--export-openapi` (100% offline).
+- **Documentação interativa em dev:** **Scalar** (`DocsRendererScalar`) em `/docs` **apenas quando `APP_ENV == "development"`** (fora de `development`, zerar `DocsPath`, `OpenAPIPath` e `SchemasPath`).
+- **Cliente fortemente tipado atrás de ACLs no frontend (MIT):** **`@hey-api/openapi-ts`** + `@hey-api/client-fetch` gera `apps/web/src/shared/api/gen/` exposto por `src/shared/api/index.ts`, **consumido exclusivamente por `src/features/*/infra/` e `src/app/`**. `src/shared/api/client.ts` é **100% stateless** (`isomorphicFetch` + `appendResponseHeader('set-cookie', ...)` + `ApiProblemError`), enquanto a política `401` vive em `src/app/session-expiration.ts`.
+- **Erros padronizados (RFC 9457):** `domainerr.Error{Code, Kind, Message}` (sem HTTP status) é mapeado de forma exaustiva em `internal/platform/httpapi.MapDomainError` para `ApiProblemDetails` (`huma.StatusError` + `huma.ContentTypeFilter`, `application/problem+json`). `internal/app/error_catalog.go` compõe `ApiErrorCode` fechado (`#/components/schemas/ApiErrorCode`) e `apps/web/src/app/error-catalog.ts` trava todas as traduções pt-BR com `satisfies Record<ApiErrorCode, string>`.
+- **Proxy Same-Origin blindado (`src/shared/server/` → `/api/$`):** allowlist de headers (removendo `authorization`, **`x-serverless-authorization`**, `proxy-authorization`, `host`, `x-forwarded-*`, `x-client-ip`), allowlist `/api/*` (exceto `/api/health`), anti-traversal, anti-SSRF, `redirect: 'manual'`, `getSetCookie()`, strip `content-encoding`/`content-length`/hop-by-hop, `body`/`duplex: 'half'` somente quando payload > 0 (`204`/`304` sem corpo), **Google Cloud Run IAM OIDC Token** (`cloud-run-iam.ts`, single-flight `exp - 5m`), IP **rightmost** em **`X-Client-IP`** (`client-ip.ts`), CSRF fail-closed (`csrf-guard.ts`, JSON vs 0-byte), `Cache-Control: private, no-store` + `Vary: Cookie, Origin`, timeout `25s` e síntese `502`/`503`/`504` em `application/problem+json`.
 
 #### Catálogo de Endpoints REST (`apps/api`)
 
@@ -90,17 +90,17 @@ flowchart LR
 sequenceDiagram
     actor User as Navegador
     participant FB as Firebase Auth (ou Emulator)
-    participant Web as apps/web (Proxy /api/$)
-    participant API as apps/api (Go + firebase-admin-go)
+    participant Web as apps/web (shared/server Proxy /api/$)
+    participant API as apps/api (auth/infra/http -> authuc -> auth/infra/firebase)
     participant DB as PostgreSQL 18 (Neon)
 
-    User->>FB: signInWithEmailAndPassword / signInWithPopup(Google/GitHub)
+    User->>FB: signInWithEmailAndPassword / signInWithPopup (ACL features/auth/infra)
     FB-->>User: idToken curto (initializeAuth + inMemoryPersistence — zero IndexedDB)
     User->>Web: POST /api/auth/session { idToken, name? } (mesma origem)
     Web->>Web: Strip auth/x-serverless-auth + CSRF + IAM OIDC + X-Client-IP
     Web->>API: POST /api/auth/session
-    API->>FB: VerifyIDToken (auth_time <= 5m) + SessionCookie(idToken, 7d)
-    API->>DB: UPSERT users (preservando name via COALESCE/NULLIF)
+    API->>FB: IdentityGateway.VerifyIDToken -> authdomain.ValidateForSession (<= 5m) -> SessionCookie(7d)
+    API->>DB: authpg.Upsert users (preservando name via COALESCE/NULLIF)
     API-->>Web: 200 UserResponse + Set-Cookie: todolist_session (HttpOnly, SameSite=Lax)
     Web-->>User: Repassa 200 + Set-Cookie via getSetCookie() (cliente chama signOut local)
 ```
@@ -115,11 +115,11 @@ sequenceDiagram
 
     Note over User,API: Caminho A — Carga inicial SSR (src/start.ts CSP nonce + setupRouterSsrQueryIntegration)
     User->>Web: GET /lists/123 (Cookie todolist_session)
-    Web->>API: isomorphicFetch -> GET /api/lists/123 (IAM OIDC + Cookie + X-Client-IP + X-Request-Id)
+    Web->>API: HttpListRepository -> isomorphicFetch -> GET /api/lists/123 (IAM OIDC + Cookie + X-Client-IP + X-Request-Id)
     API-->>Web: JSON tipado + X-Request-Id (401 -> redirect /sign-in; 5xx -> ErrorBoundary)
     Web-->>User: HTML SSR + Cache-Control: private, no-store + Vary: Cookie, Origin + CSP nonce
 
-    Note over User,API: Caminho B — Interação no cliente (Mutation otimista)
+    Note over User,API: Caminho B — Interação no cliente (Mutation otimista sobre TaskRepository)
     User->>Web: POST /api/tasks/123/toggle (mesma origem, Cookie automático, 0 bytes)
     Web->>Web: CSRF fail-closed (Origin + Sec-Fetch-Site + 0 bytes) + IAM OIDC + X-Client-IP
     Web->>API: Forward p/ API_INTERNAL_URL (Cookie + X-Client-IP + X-Request-Id)
@@ -127,93 +127,125 @@ sequenceDiagram
     Web-->>User: Resposta limpa (sem content-encoding duplicado) + invalidação TanStack Query
 ```
 
-### 2.5 Frontend — TanStack Start (`nitro/vite` v3) + Query + shadcn/ui (Base UI) + Motion
-- **Runtime:** **React 19 padrão** + **Node 26 LTS (`node:26-slim`)** + **pnpm v10+** (`onlyBuiltDependencies`) + **TanStack Start (`nitro/vite` v3 standalone → `.output/server/index.mjs` sem `node_modules`, `NODE_OPTIONS=--max-old-space-size=384`, `HOST=0.0.0.0`, `PORT`, `GET /api/health`)**. Em dev Docker: `nitro({ devServer: { accessControl: false } })`, `server.host: true` e `server.allowedHosts: ['localhost', '127.0.0.1', 'web']`.
-- **Middleware global (`src/start.ts`) e regra anti-`VITE_*`:** `src/start.ts` gera nonce CSP por requisição propagado para `src/router.tsx` (`ssr: { nonce }`) e aplica headers de segurança; `APP_ENV`, cookie `tz` e configuração pública do Firebase Web SDK são carregados via **`createServerFn` em `__root.tsx`** (`staleTime: Infinity`, `shouldReload: false`), nunca lendo `process.env` no loader isomórfico nem usando `VITE_*`.
-- **TanStack Query + `@tanstack/react-router-ssr-query` + `@hey-api/openapi-ts`:** `QueryClient` por requisição no SSR, mesmas `*QueryKey()` no SSR e no `WorkspaceRepository`, cliente isomórfico sem race condition (`appendResponseHeader`), interceptador `401` com redirect seguro (`^\/[^/]`).
-- **shadcn/ui (Base UI — `@base-ui/react`) + Tailwind CSS v4 + Motion core MIT:** `--base base` (regra `no-radix-ui`), toast nativo `@base-ui/react/toast`, triggers via `render={<Button ... />}`, `<Link className={buttonVariants(...)}>`, tema híbrido anti-FOUC, `dueDate` timezone-safe determinístico (cookie `tz`), direção visual *CSS Awards* + **15 SVGs 2D autorais já na v1** + `<LazyMotion features={domMax}>` (sem `strict`, + `no-restricted-imports`) + `ListCoverTransition` (`createPortal` em fullscreen) + `Motion Reorder` sob `<MotionConfig reducedMotion="user">`.
-
-### 2.6 Backend — Go 1.27 + Chi v5 + Huma v2 + `pgx`/`sqlc`/`goose` + `log/slog`
-- **HTTP & OpenAPI:** `go-chi/chi/v5` + `Huma v2` (`humachi`, `huma.NewGroup`, `MaxBodyBytes`, `422` RFC 9457, `PUT` sem `omitempty`) + `--export-openapi` + `http.Server` com timeouts escalonados (`WriteTimeout: 30s`) + **`go-chi/httprate`** (`auth` por IP em `/api/auth/session`, `api` por `UserID` pós-auth) + `signal.NotifyContext` / `srv.Shutdown(8s)` + `pool.Close()` (`SIGTERM`). Sem `chi/middleware.Timeout` nem `chi/middleware.RealIP`.
-- **Autenticação:** `firebase.google.com/go/v4/auth` (`&firebase.Config{ProjectID}`, nunca `WithoutAuthentication()`) atrás da interface `SessionVerifier` (`auth_time <= 5m`, `VerifySessionCookieAndCheckRevoked` com timeout `4s` separando `401` de `503`); **Firebase Auth Emulator** em dev/testes/CI e **ADC** (`roles/firebaseauth.admin`) no Cloud Run.
-- **Persistência:** `pgx/v5` (`pgxpool` com `QueryExecModeCacheDescribe` sobre Neon `DATABASE_URL` pooled) + `sqlc` (subconsulta com dois `unnest` de 1 argumento) + `goose/v3` (`lock.NewPostgresSessionLocker()` + `goose.NewProvider` + `//go:embed`, `--migrate` sobre Neon `DATABASE_DIRECT_URL` em **Cloud Run Job**), `db.WithTx` (`lock_timeout=5s`, `statement_timeout=15s`, rollback via `context.WithoutCancel`).
-- **Observabilidade:** `log/slog` JSON com `ReplaceAttr` mapeado para Google Cloud Logging (`LevelWarn -> "WARNING"`, `severity`, `message`, `timestamp`, `sourceLocation`, `X-Cloud-Trace-Context`) + redação testada + `X-Request-Id`.
-
-### 2.7 Qualidade — Backend (Go) e Frontend (Vite+)
-- **Backend (`apps/api`):** **`golangci-lint` v2** (`version: "2"`, `formatters.enable: [gofmt, goimports]`, `errcheck`, `govet`, `staticcheck`, `gosec`, `errorlint`, `funlen`, **`depguard`** com `domain-is-pure` em `list-mode: strict` e 3 regras `deny` em `lax`), sincronia `sqlc` (`sqlc generate && git diff --exit-code`) e **`go test -race ./...`** (≥ 95% no `domain/` + integração em `postgres-test` `tmpfs` + Firebase Auth Emulator).
-- **Frontend (`apps/web`):** **Vite+ (`pnpm exec vp check` MIT)**, Vitest Projects (`unit` Node + `ui` **`jsdom`** com `vitest.setup.ts` polyfills para `@base-ui/react`), **`dependency-cruiser`** e `lint.overrides` (`max-lines` 150 / `max-lines-per-function` 80 `.tsx` / 40 `.ts` em `routes/`, `features/`, `shared/lib/`, `shared/api/client.ts`; isenção de `max-lines` E `max-lines-per-function` em `shared/components/ui/**` e `shared/illustrations/**`; ignore em `lint` e `fmt` para `src/shared/api/gen/**` e `src/routeTree.gen.ts`).
+### 2.5 Qualidade, Guardiões e Mutation Testing Multi-Camada
+- **Backend (`apps/api`):** **`golangci-lint` v2** (**15+ regras `depguard`** nunca desligadas em `*_test.go`/`sqlcgen/`, `exhaustive`, `nilerr`, `bodyclose`, `noctx`, `gosec`, `errorlint`, `formatters`), **`internal/app/architecture_test.go`** (4 fitness functions), `sqlc` sync em `apps/api/internal/features/`, **`apps/api/scripts/check-coverage.sh`** (≥95% `shared`/`domain`/`usecase`, ≥85% adapters/platform), **`go test -fuzz`** (`scripts/run-fuzz.sh`), **`go-gremlins/gremlins@v0.10.0`** (90/85/80%, `GOWORK=off`, `--schemata`) e integração `//go:build integration -p 1` com `postgres:18-alpine` (`tmpfs`) + Emulator.
+- **Frontend (`apps/web`):** **Vite+ (`pnpm exec vp check` MIT)** com `no-restricted-globals`/`no-restricted-syntax` em camadas puras, **20 regras `dependency-cruiser`**, **3 Projetos Vitest** (`unit` Node, `ui` `jsdom` com polyfills Base UI + `vitest-axe`, `ssr` Nitro standalone), `@vitest/coverage-v8` por glob (`perFile: true`: 95/90/80%) e **`StrykerJS v10.x`** (`vitest.stryker.config.ts` isolado + `scripts/check-mutation-thresholds.mjs` em 5 tiers: 90/85/75%).
 
 ---
 
-## 3. Arquitetura de Código: Clean Vertical Slices + Feature-Based
+## 3. Arquitetura de Código: Clean Architecture + Feature-Based + DDD Irrestritos
 
-### 3.1 Estrutura de Pastas do Backend (`apps/api`)
-
-**1 módulo Go (`go.mod`) organizado em Clean Vertical Slices**, mantendo `domain/` + `domainid/` 100% puros e fronteiras travadas pelo `depguard`:
+### 3.1 Estrutura Canônica do Backend (`apps/api` — 4 Anéis + 3 Bounded Contexts)
 
 ```text
 apps/api/
-├── go.mod / go.sum                      # Go 1.27
-├── .golangci.yaml                       # golangci-lint v2 (version: "2", formatters, depguard strict/lax, gosec, errorlint)
-├── sqlc.yaml                            # Overrides uuid.UUID/time.Time/*string -> internal/platform/db/sqlcgen/
-├── .air.toml                            # Hot reload Docker (tmp_dir="/tmp/air", poll=true, send_interrupt=true)
-├── cmd/
-│   └── api/
-│       └── main.go                      # Dispatch CLI (--migrate | --export-openapi | --seed | --healthcheck) + HTTP server + SIGTERM (8s)
+├── go.mod / go.sum                      # Go 1.27 (módulo único; go.work na raiz p/ gopls; GOWORK=off em prod/testes/gremlins)
+├── .golangci.yaml                       # golangci-lint v2 (version: "2", 15+ regras depguard strict/lax)
+├── .gremlins.yaml                       # Gremlins v0.10.0 multi-camada (Apache-2.0, schemata: true)
+├── sqlc.yaml                            # 3 blocos isolados: auth.sql, lists.sql, tasks.sql
+├── .air.toml                            # Hot reload Docker (tmp_dir="/tmp/air", poll=true)
+├── scripts/
+│   ├── check-coverage.sh                # Gate de cobertura por pacote em 1 passada (filtra sqlcgen/ e sdk_adapter.go)
+│   ├── run-fuzz.sh                      # Descobre e executa cada alvo Fuzz* individualmente
+│   └── run-gremlins-diff.sh             # Pré-filtro seguro de diff Go para PRs (evita erro "nothing judged")
+├── cmd/api/main.go                      # CLI (--migrate | --export-openapi | --seed | --healthcheck) + HTTP server + SIGTERM (8s)
 ├── db/
-│   ├── migrations/                      # DDL SQL puro Goose (-- +goose Up / -- +goose Down, embutido via //go:embed)
-│   └── queries/                         # Queries SQL tipadas do sqlc (users.sql, lists.sql, tasks.sql)
+│   ├── migrations/                      # DDL puro Goose (//go:embed em platform/db)
+│   └── queries/
+│       ├── auth.sql                     # SOMENTE tabela users -> features/auth/infra/postgres/sqlcgen
+│       ├── lists.sql                    # SOMENTE tabela lists -> features/lists/infra/postgres/sqlcgen
+│       └── tasks.sql                    # SOMENTE tabela tasks -> features/tasks/infra/postgres/sqlcgen
 ├── internal/
-│   ├── app/                             # Composition Root: DI explícita, Chi + Huma v2 (huma.NewGroup), SeedRunner
-│   ├── features/
+│   ├── shared/                          # [RING 1/2 — SHARED KERNEL PURO]
+│   │   ├── domainid/                    # package domainid  — UserID, ListID, TaskID (structs imutáveis; único no núcleo com google/uuid)
+│   │   ├── domainerr/                   # package domainerr — Error{Code, Kind, Message} (zero HTTP status), BaseErrorCodes()
+│   │   ├── clock/                       # package clock     — Clock interface { Now() time.Time } + System + Fixed + Func (UTC)
+│   │   ├── tx/                          # package tx        — Transactor interface { WithinTx(ctx, func(ctx) error) error }
+│   │   └── authctx/                     # package authctx   — WithUserID / UserID / MustUserID (APENAS infra/http e platform/httpapi)
+│   ├── features/                        # [BOUNDED CONTEXTS ISOLADOS — ZERO IMPORTS ENTRE FEATURES]
 │   │   ├── auth/
-│   │   │   ├── usecase/                 # create_session (auth_time <= 5m, email_verified), get_me, sign_out (idempotente)
-│   │   │   └── http/                    # routes.go (/api/auth/{session,me,sign-out}, SetCookie []*http.Cookie)
+│   │   │   ├── domain/                  # package authdomain   — [RING 1] User (New/Rehydrate/SyncProfile), Email, DisplayName, AuthProvider, VerifiedIdentity, SessionPolicy, UserRepository
+│   │   │   ├── usecase/                 # package authuc       — [RING 2] IdentityGateway port + CreateSession, GetCurrentUser, SignOut, AuthenticateSession + DTOs
+│   │   │   └── infra/                   # [RING 3]
+│   │   │       ├── firebase/            # package authfirebase — ACL Firebase Admin SDK (identity_gateway.go, error_mapper.go, sdk_adapter.go ~20 linhas)
+│   │   │       ├── postgres/            # package authpg       — UserRepository + sqlcgen/
+│   │   │       └── http/                # package authhttp     — Rotas Huma (/api/auth/*) + RequireSessionMiddleware + interfaces 1-método
 │   │   ├── lists/
-│   │   │   ├── domain/                  # list.go (TodoList pura, ListColor, ListIllustration 15 SVGs) + *_test.go
-│   │   │   ├── usecase/                 # create (teto 200 + lock), list_summary, get_by_id, update (PUT), reorder (2x unnest), delete
-│   │   │   └── http/                    # routes.go (operações Huma + DTOs + mapeamento domainerr.Error -> ApiProblemDetails)
+│   │   │   ├── domain/                  # package listsdomain  — [RING 1] TodoList (New/Rehydrate), Title, Color (6), Illustration (15), Position, EnsureWithinLimit (200), BuildReorderPlan, ListRepository
+│   │   │   ├── usecase/                 # package listsuc      — [RING 2] TaskCountsReader port + ListSummary + 7 UseCases (incl. CheckListOwnership) + DTOs
+│   │   │   └── infra/                   # [RING 3]
+│   │   │       ├── postgres/            # package listspg      — ListRepository (db.RequireTx + lock + 2x unnest) + sqlcgen/
+│   │   │       └── http/                # package listshttp    — Rotas Huma (/api/lists/*) + interfaces 1-método (NUNCA importa listsdomain/listspg)
 │   │   └── tasks/
-│   │       ├── domain/                  # task.go (TodoTask pura, TodoTaskStatus, TodoTaskPriority, CivilDate) + *_test.go
-│   │       ├── usecase/                 # create (teto 500 + lock), list_by_list, update (PUT), toggle, reorder (2x unnest), delete
-│   │       └── http/                    # routes.go (operações Huma + DTOs sem omitempty no PUT)
-│   └── platform/                        # 100% agnóstico de features (travado pelo depguard)
-│       ├── config/                      # Env parsing fail-fast (bloqueia Emulator em production; isolado dos ramos CLI)
-│       ├── domainerr/                   # Error, Code (puro — zero dependências externas)
-│       ├── domainid/                    # ListID, TaskID (uuid.NewV7()), UserID (puro — evita import cruzado entre features)
-│       ├── db/                          # pgxpool (CacheDescribe), sqlcgen/, migrate.go (NewProvider + PostgresSessionLocker), tx.go (WithTx + WithoutCancel)
-│       ├── auth/                        # SessionVerifier interface + Firebase Admin SDK (4s timeout, ProjectID) + Huma auth middleware
-│       ├── httpapi/                     # ApiProblemDetails (StatusError + ContentTypeFilter), ApiErrorCode (SchemaProvider), RequestID, ClientIP, httprate
-│       └── observability/               # log/slog JSON (ReplaceAttr Cloud Logging) + redação
-└── tests/
-    └── integration/                     # httptest + postgres-test (postgres:18-alpine tmpfs) + Firebase Auth Emulator + Reorder concorrente (-race)
+│   │       ├── domain/                  # package tasksdomain  — [RING 1] TodoTask (New/Rehydrate), Title, Description, Status, Priority, CivilDate (puro stdlib), Position, EnsureWithinLimit (500), BuildReorderPlan, TaskRepository
+│   │       ├── usecase/                 # package tasksuc      — [RING 2] ListOwnershipChecker port + 6 UseCases + DTOs
+│   │       └── infra/                   # [RING 3]
+│   │           ├── postgres/            # package taskspg      — TaskRepository (db.RequireTx + lock + 2x unnest + FK 23503) + TaskCountsQuery + sqlcgen/
+│   │           └── http/                # package taskshttp    — Rotas Huma (/api/lists/{listId}/tasks, /api/tasks/*) + *httpapi.CivilDateDTO + interfaces 1-método
+│   ├── platform/                        # [RING 3/4 — INFRAESTRUTURA AGNÓSTICA DE FEATURES E SEM FIREBASE SDK]
+│   │   ├── config/                      # Env parsing fail-fast (bloqueia Emulator em production; isolado dos ramos CLI)
+│   │   ├── db/                          # pgxpool (CacheDescribe), PostgresTransactor, DBTX/ConnFromContext/RequireTx, goose NewProvider + PostgresSessionLocker, IsForeignKeyViolation
+│   │   ├── httpapi/                     # ApiProblemDetails, ApiErrorCode, MapDomainError (exhaustive), CivilDateDTO, RequestID, ClientIP, httprate (authctx.UserID)
+│   │   └── observability/               # log/slog JSON Cloud Logging (LevelWarn -> "WARNING") + redação testada + FuzzLogRedactor
+│   └── app/                             # [RING 4 — COMPOSITION ROOT ÚNICO]
+│       ├── app.go                       # Wiring explícito (repositórios, ACLs, UseCases, Chi + Huma groups, Scalar só em dev)
+│       ├── wiring_adapters.go           # taskCountsAdapter (taskspg -> listsuc.TaskCountsReader; zeroTaskCountsReader na 2.2) + asserções em compilação
+│       ├── error_catalog.go             # Agrega shared/domainerr + authdomain + listsdomain + tasksdomain + httpapi.EdgeErrorCodes -> ApiErrorCode fechado
+│       ├── seed.go                      # SeedRunner (--seed, bloqueado em prod/sem Emulator) orquestrando authfirebase + listsuc + tasksuc
+│       └── architecture_test.go         # 4 fitness functions: depguard, gremlins, autonomia SQL por tabela, exaustividade ApiErrorCode
+└── tests/integration/                   # //go:build integration — httptest + postgres:18-alpine (tmpfs) + Firebase Auth Emulator (-p 1)
 ```
 
-### 3.2 Estrutura Feature-Based do Frontend (`apps/web`)
+**Regra da Dependência (Sentido Único):** Anel 1 (`shared/`, `features/*/domain/`) → nada externo (exceto `google/uuid` só em `shared/domainid`); Anel 2 (`features/*/usecase/`) → próprio `domain/` + `shared/{domainid,domainerr,clock,tx}`; Anel 3 (`infra/{http,postgres,firebase}`, `platform/*`) → adapta portas para detalhes técnicos sem cruzar features nem camadas irmãs; Anel 4 (`internal/app/`, `cmd/api/`) → Composition Root único.
+
+---
+
+### 3.2 Estrutura Canônica do Frontend (`apps/web` — Clean Arch + Feature-Based + DDD Funcional)
 
 ```text
 apps/web/
-├── package.json                   # vite-plus pinado (pnpm exec vp), onlyBuiltDependencies, @hey-api/openapi-ts, firebase, @tanstack/react-router-ssr-query, @base-ui/react, motion
-├── vite.config.ts                 # defineConfig("vite-plus"), lint.overrides + ignorePatterns (lint & fmt), TanStack Start, nitro/vite v3, Tailwind v4, Vitest Projects (unit + ui jsdom)
-├── vitest.setup.ts                # Polyfills jsdom p/ @base-ui/react (Element.prototype.getAnimations, ResizeObserver, matchMedia)
-├── openapi-ts.config.ts           # Gera src/shared/api/gen/ a partir de ../../contracts/openapi.json
-├── .dependency-cruiser.cjs        # no-cross-feature-imports, routes-only-import-feature-public-api, shared-is-feature-agnostic, features-consume-api-via-public-facade, no-radix-ui
+├── package.json                         # vite-plus pinado, vitest + @vitest/coverage-v8 alinhados, @stryker-mutator/*, vitest-axe, @hey-api/openapi-ts, firebase, @base-ui/react, motion
+├── vite.config.ts                       # defineConfig("vite-plus"), !process.env.VITEST p/ tanstackStart()/nitro(), lint.overrides (DDD + 150 linhas), 3 projetos Vitest (unit/ui/ssr) + v8 thresholds
+├── vitest.setup.ts                      # jest-dom/matchers sobre vite-plus/test, afterEach(cleanup), polyfills Base UI + Motion (getAnimations, ResizeObserver, matchMedia, PointerEvent, pointerCapture, scrollIntoView)
+├── vitest.stryker.config.ts             # Config isolada para StrykerJS (sem tanstackStart()/nitro()/ssr; alias vite-plus/test -> vitest)
+├── stryker.config.mjs                   # StrykerJS v10.x (typescript checker, incrementalFile: reports/stryker-incremental.json fora de .stryker-tmp/)
+├── openapi-ts.config.ts                 # Gera src/shared/api/gen/ a partir de ../../contracts/openapi.json
+├── .dependency-cruiser.cjs              # 20 regras pnpm-safe travando Clean Arch + Feature-Based + DDD
+├── scripts/
+│   └── check-mutation-thresholds.mjs    # Valida os 5 tiers granulares sobre reports/mutation/mutation.json
+├── tests/ssr/                           # Projeto Vitest ssr (*.ssr.spec.ts contra .output/server/index.mjs real)
 └── src/
-    ├── start.ts                   # createStart + requestMiddleware (nonce CSP por request, headers globais, redirect 308 URL legada)
-    ├── router.tsx                 # QueryClient por request + setupRouterSsrQueryIntegration + ssr: { nonce }
-    ├── routes/                    # Rotas finas (__root.tsx com getRuntimeConfigServerFn, /, /sign-in, /sign-up, /lists, /lists/$listId, /api/health, /robots.txt, proxy /api/$)
-    ├── features/
-    │   ├── home/                  # HomeHeader ("Entrar" -> /lists), HomeHero, HomeFooter + index.ts
-    │   ├── demo/                  # DemoAppFrame (<ClientOnly>, overlay fora do scroll), localStorageWorkspaceRepository (try/catch + fallback memória, z.uuid(), TTL 7d, 5/20, DemoLimitError) + index.ts
-    │   ├── auth/                  # AuthPage (Tabs por pathname, pré-load Firebase no mount), forms <Field> + Zod v4, OAuth popup síncrono, AuthArtwork + index.ts
-    │   ├── lists/                 # ListsWorkspace, ListCard (altura fixa + hover SVG), pickers (6 cores / 15 SVGs), Motion Reorder + index.ts
-    │   └── tasks/                 # TasksWorkspace, TaskItem (pílulas semânticas + dueDate determinístico cookie tz), filtros, Motion Reorder, Sheet + index.ts
-    └── shared/
-        ├── api/                   # gen/ (ignorado em lint/fmt) + client.ts (isomorphicFetch + appendResponseHeader + ApiProblemError + 401 redirect) + index.ts
-        ├── components/            # ui/ (Base UI, isento de max-lines/max-lines-per-function, sem sidebar.tsx) + layout/ (AppShellHeader, ListCoverTransition com createPortal, ThemeToggle)
-        ├── illustrations/         # 15 ilustrações 2D SVG autorais já na v1 (isento de max-lines/max-lines-per-function) + index.ts
-        ├── lib/                   # firebase-client.ts (initializeAuth + inMemoryPersistence + browserPopupRedirectResolver), workspace-repository.ts, same-origin-proxy.ts, security-headers.ts (CSP), error-messages.ts, cn.ts
-        └── styles/                # Tailwind CSS v4 + paleta vibrante CSS Awards + @custom-variant dark
+    ├── start.ts                         # [RING 4] createStart + requestMiddleware (nonce CSP, headers, redirect 308)
+    ├── router.tsx                       # [RING 4] QueryClient por request + setupRouterSsrQueryIntegration + ssr.nonce + 401 handler
+    ├── routeTree.gen.ts                 # Gerado (ignorado em lint/fmt/stryker)
+    ├── test/render-with-providers.tsx   # Helper de teste UI (bloqueado de produção por no-test-code-in-production)
+    ├── app/                             # [RING 4 — COMPOSITION ROOT ÚNICO]
+    │   ├── container.ts                 # Instancia HttpListRepository, HttpTaskRepository, FirebaseAuthGateway para RouterContext/SSR
+    │   ├── session-expiration.ts        # Política central 401 UNAUTHORIZED (queryClient.clear + toast + parseSafeRedirectPath)
+    │   ├── error-catalog.ts             # Agrega common + auth + lists + tasks messages com `satisfies Record<ApiErrorCode, string>`
+    │   ├── providers/app-providers.tsx  # MotionConfig + LazyMotion(domMax sem strict) + ToastProvider + Repository/Gateway Providers
+    │   ├── layout/authenticated-shell.tsx # Compõe AppShellHeader + useSignOut
+    │   └── demo/                        # Composição da Demo na Home (ZERO cross-feature imports em src/features/**)
+    │       ├── demo-workspace-store.ts  # Engine funcional (Zod v4 z.uuid(), TTL 7d, 5/20, cascade, ListSummary sobre DemoStoragePort+Clock+IdGenerator)
+    │       ├── demo-list-repository.ts  # Implementa ListRepository (features/lists) sobre DemoWorkspaceStore
+    │       ├── demo-task-repository.ts  # Implementa TaskRepository (features/tasks) sobre DemoWorkspaceStore
+    │       └── composed-demo-app.tsx    # <ClientOnly> + QueryClient isolado + Providers Demo + DemoAppFrame (slots lists/tasks/overlay)
+    ├── routes/                          # [RING 4 — Rotas finas: __root.tsx, /, /sign-in, /sign-up, _authenticated{,/lists,/lists.$listId}, robots.txt, api/{health,$}]
+    ├── features/                        # [BOUNDED CONTEXTS ISOLADOS — ZERO CROSS-FEATURE IMPORTS & ZERO ROUTER]
+    │   ├── lists/{domain,application,infra,ui,index.ts}
+    │   ├── tasks/{domain,application,infra,ui,index.ts}
+    │   ├── auth/{domain,application,infra,ui,index.ts}    # ÚNICO local com Firebase Web SDK (infra/)
+    │   ├── demo/{domain,application,infra,ui,index.ts}
+    │   └── home/{ui,index.ts}           # Puramente apresentacional (slots enterLinkSlot e demoSlot)
+    └── shared/                          # [100% AGNÓSTICO DE FEATURES]
+        ├── kernel/                      # [RING 1 PURO] ids.ts, civil-date.ts, appearance.ts (6 cores + 15 IllustrationKey), domain-error.ts, text.ts, ports.ts, index.ts
+        ├── api/                         # [RING 3 — consumido APENAS por features/*/infra/ e src/app/] gen/, client.ts (stateless), api-error-mapper.ts, index.ts
+        ├── server/                      # [RING 3/4 — SERVER-ONLY BFF] same-origin-proxy.ts, csrf-guard.ts, client-ip.ts, cloud-run-iam.ts, security-headers.ts, runtime-config.ts
+        ├── i18n/                        # common-error-messages.ts + resolve-error-message.ts
+        ├── components/{ui,layout}/      # Base UI (isento de max-lines/max-lines-per-function; sem sidebar.tsx) + AppShellHeader, CoverTransitionOverlay, ThemeToggle
+        ├── illustrations/               # 15 SVGs 2D autorais tipados por IllustrationKey de shared/kernel/ (isento de max-lines/max-lines-per-function)
+        ├── lib/cn.ts                    # clsx + tailwind-merge
+        └── styles/                      # Tailwind CSS v4 + paleta vibrante CSS Awards + @custom-variant dark
 ```
 
 ---
@@ -224,16 +256,16 @@ apps/web/
 todolist/
 ├── AGENTS.md                        # Regras e contexto rápido para agentes de IA
 ├── README.md                        # Entrada principal do projeto
-├── go.work                          # Workspace Go 1.27 (use ./apps/api) para gopls no Zed/VS Code (GOWORK=off em prod)
+├── go.work                          # Workspace Go 1.27 (use ./apps/api) para gopls no Zed/VS Code (GOWORK=off em prod/testes/gremlins)
 ├── firebase.json                    # Config do Firebase Auth Emulator (host: 0.0.0.0, port: 9099, ui.enabled: false)
 ├── .env.example                     # Matriz completa de variáveis (dev, test, prod)
 ├── .devcontainer/
 │   ├── devcontainer.json            # Zed (OSS) e VS Code (gopls + TS/Oxlint, golang.go MIT)
 │   └── compose.devcontainer.yaml    # Override leve com serviço workspace (sem tmpfs para o parser do Zed)
 ├── docker/
-│   ├── dev.Dockerfile               # Multi-target único glibc (node-base, go-base, web-dev, api-dev, firebase-emulator, workspace — UID/GID 1000)
-│   ├── api.Dockerfile               # Multi-stage prod apps/api (golang:1.27-trixie/bookworm -> gcr.io/distroless/static-debian12:nonroot ~20 MB, --healthcheck, --migrate)
-│   └── web.Dockerfile               # Multi-stage prod apps/web (node:26-slim -> .output/ sem node_modules, node -e fetch healthcheck validando r.ok)
+│   ├── dev.Dockerfile               # Multi-target único glibc (node-base, go-base + gremlins@v0.10.0, web-dev, api-dev, firebase-emulator, workspace)
+│   ├── api.Dockerfile               # Multi-stage prod apps/api (golang:1.27-trixie/bookworm -> gcr.io/distroless/static-debian12:nonroot ~20 MB, sem gremlins)
+│   └── web.Dockerfile               # Multi-stage prod apps/web (node:26-slim -> .output/ sem node_modules nem stryker/vitest/jsdom)
 ├── compose.yaml                     # Top-level name: todolist; postgres:18-alpine (/var/lib/postgresql), firebase-auth, api, web, cli + --profile prod
 ├── compose.test.yaml                # Override de testes: postgres-test (postgres:18-alpine, tmpfs /var/lib/postgresql) + cli-test
 ├── dev                              # Wrapper POSIX sh (autodetecta host vs. Dev Container)
@@ -242,6 +274,6 @@ todolist/
 │   └── openapi.json                 # Contrato OpenAPI 3.1 exportado pela API (--export-openapi)
 ├── docs/                            # Documentação completa, ADRs (001–018), glossário, error-codes e go-para-devs-ts
 └── apps/
-    ├── api/                         # Backend Go 1.27 + Chi v5 + Huma v2 (Clean Vertical Slices)
-    └── web/                         # Frontend TanStack Start (Node 26 LTS + Vite+ + Base UI + Motion)
+    ├── api/                         # Backend Go 1.27 + Chi v5 + Huma v2 (Clean Arch + Feature-Based + DDD + .gremlins.yaml + scripts/)
+    └── web/                         # Frontend TanStack Start (Node 26 LTS + Vite+ + Base UI + Motion + stryker.config.mjs + vitest.stryker.config.ts + scripts/)
 ```

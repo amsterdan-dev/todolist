@@ -9,7 +9,7 @@ coverage.out
 firebase-debug.log*
 ui-debug.log*
 
-# Node / Web Dependencies & Build
+# Node / Web Dependencies, Build & Mutation Sandbox
 node_modules/
 .pnpm-store/
 dist/
@@ -19,6 +19,8 @@ dist/
 *.tsbuildinfo
 coverage/
 reports/
+.stryker-tmp/
+stryker.log
 
 # Environment
 .env
