@@ -26,6 +26,7 @@ export default {
     'src/app/error-catalog.ts',
     'src/app/session-expiration.ts',
     'src/app/demo/**/*.ts',
+    '!src/shared/server/runtime-config.ts',
     '!src/features/auth/infra/firebase-auth-client.ts',
     '!src/features/*/ui/*-artwork.tsx',
     '!**/*-error-messages.ts',

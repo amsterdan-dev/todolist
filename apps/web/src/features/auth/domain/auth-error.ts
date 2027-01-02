@@ -1,0 +1,19 @@
+export type AuthClientErrorCode =
+  | 'INVALID_CREDENTIALS'
+  | 'EMAIL_ALREADY_IN_USE'
+  | 'WEAK_PASSWORD'
+  | 'ACCOUNT_EXISTS_DIFFERENT_PROVIDER'
+  | 'OAUTH_POPUP_CANCELLED'
+  | 'OAUTH_POPUP_BLOCKED'
+  | 'AUTH_DOMAIN_UNAUTHORIZED'
+  | 'AUTH_NETWORK_FAILED'
+  | 'AUTH_RATE_LIMITED';
+
+export type AuthApiErrorCode =
+  | 'INVALID_EMAIL'
+  | 'INVALID_DISPLAY_NAME'
+  | 'INVALID_AUTH_TOKEN'
+  | 'EMAIL_NOT_VERIFIED'
+  | 'UNAUTHORIZED';
+
+export type AuthErrorCode = AuthClientErrorCode | AuthApiErrorCode;

@@ -231,6 +231,8 @@ export default defineConfig({
       include: ['src/**/*.{ts,tsx}'],
       exclude: [
         'src/shared/api/gen/**',
+        'src/shared/server/runtime-config.ts',
+        'src/features/auth/infra/firebase-auth-client.ts',
         'src/routeTree.gen.ts',
         'src/shared/components/ui/**',
         'src/shared/illustrations/**',
