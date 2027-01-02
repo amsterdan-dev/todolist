@@ -7,7 +7,7 @@ Este arquivo define as regras invioláveis e os pontos de entrada para qualquer 
 ## 1. Contexto Rápido
 
 - **Projeto:** TodoList fullstack simples com **Go 1.27 (`go-chi/chi/v5` + `Huma v2`)** no backend e **TypeScript (TanStack Start + React 19 + Node 26 LTS)** no frontend, integrados via **OpenAPI 3.1** (Usuários → Listas → Tarefas), autenticação via **Firebase Auth**, banco **PostgreSQL 18 (Neon)** e hospedagem no **Google Cloud Run**.
-- **Fase atual:** Etapa 4 — Subetapa **4.1 concluída** (`aula-04-01`); próxima: **Etapa 4 — Subetapa 4.2 (15 Ilustrações 2D SVG Autorais, Seletor Visual e `CoverTransitionOverlay`)** — veja [`docs/10-progresso-das-etapas.md`](./docs/10-progresso-das-etapas.md).
+- **Fase atual:** Etapa 4 — Subetapa **4.2 concluída** (`aula-04-02`); próxima: **Etapa 4 — Subetapa 4.3 (Tela `/lists/$listId`, Feature `tasks`, `classifyTaskDueDate` e `Motion Reorder` Acessível)** — veja [`docs/10-progresso-das-etapas.md`](./docs/10-progresso-das-etapas.md).
 - **Dois objetivos permanentes:**
   1. Aplicação real em produção, fácil de manter por humanos e agentes.
   2. Base para um curso didático (nível Pleno → Sênior) em 3 ciclos (*Vertical Slice First*, sem código descartável).

@@ -1,7 +1,9 @@
 import { Pencil, Trash2 } from 'lucide-react';
+import { useState } from 'react';
 import * as m from 'motion/react-m';
 import { Badge } from '@/shared/components/ui/badge';
 import { Button } from '@/shared/components/ui/button';
+import { ListIllustration } from '@/shared/illustrations';
 import type { PaletteColor } from '@/shared/kernel';
 import type { ListSummary } from '../domain/todo-list';
 
@@ -31,6 +33,7 @@ export interface ListCardProps {
 }
 
 export function ListCard({ list, onOpen, onEdit, onDelete }: ListCardProps) {
+  const [hovered, setHovered] = useState(false);
   const pct =
     list.totalTasks > 0
       ? Math.min(100, Math.round((list.completedTasks / list.totalTasks) * 100))
@@ -38,34 +41,50 @@ export function ListCard({ list, onOpen, onEdit, onDelete }: ListCardProps) {
 
   return (
     <m.article
-      whileHover={{ y: -3 }}
-      transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-      className={`surface-card-interactive flex flex-col justify-between rounded-2xl border p-5 ${CARD_SURFACE_TINT[list.color]}`}
+      whileHover={{ y: -4 }}
+      transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      className={`surface-card-interactive flex flex-col justify-between overflow-hidden rounded-2xl border ${CARD_SURFACE_TINT[list.color]}`}
     >
       <button
         type="button"
         onClick={() => onOpen(list)}
+        onFocus={() => setHovered(true)}
+        onBlur={() => setHovered(false)}
         className="flex w-full cursor-pointer flex-col items-start text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]"
       >
-        <div className="flex w-full items-start justify-between gap-2">
-          <h2 className="text-lg font-extrabold tracking-tight text-[var(--ink)]">{list.title}</h2>
-          <Badge variant={list.color}>{pct}%</Badge>
+        <div className="aspect-[3/2] w-full overflow-hidden border-b border-[var(--border)]">
+          <ListIllustration
+            illustration={list.illustration}
+            hovered={hovered}
+            className="size-full"
+          />
         </div>
 
-        <p className="mt-2 text-xs font-medium text-[var(--ink-muted)] tabular-nums">
-          {list.completedTasks} de {list.totalTasks}{' '}
-          {list.totalTasks === 1 ? 'tarefa concluída' : 'tarefas concluídas'}
-        </p>
+        <div className="flex w-full flex-col p-4">
+          <div className="flex w-full items-start justify-between gap-2">
+            <h2 className="text-lg font-extrabold tracking-tight text-[var(--ink)]">
+              {list.title}
+            </h2>
+            <Badge variant={list.color}>{pct}%</Badge>
+          </div>
 
-        <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-[var(--canvas-tint)]">
-          <div
-            className={`h-full rounded-full transition-all duration-300 ${PROGRESS_BAR_FILL[list.color]}`}
-            style={{ width: `${pct}%` }}
-          />
+          <p className="mt-1.5 text-xs font-medium text-[var(--ink-muted)] tabular-nums">
+            {list.completedTasks} de {list.totalTasks}{' '}
+            {list.totalTasks === 1 ? 'tarefa concluída' : 'tarefas concluídas'}
+          </p>
+
+          <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-[var(--canvas-tint)]">
+            <div
+              className={`h-full rounded-full transition-all duration-300 ${PROGRESS_BAR_FILL[list.color]}`}
+              style={{ width: `${pct}%` }}
+            />
+          </div>
         </div>
       </button>
 
-      <div className="mt-4 flex items-center justify-end gap-1 border-t border-[var(--border)] pt-3">
+      <div className="flex items-center justify-end gap-1 border-t border-[var(--border)] px-4 py-2.5">
         <Button
           type="button"
           variant="ghost"

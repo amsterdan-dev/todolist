@@ -74,15 +74,23 @@ describe('ListsWorkspace UI & accessibility', () => {
       'O título da lista deve ter entre 1 e 80 caracteres.',
     );
 
-    // Fill title, pick color, submit
+    // Fill title, pick color and 2D illustration, submit
     await user.type(screen.getByLabelText('Título'), 'Compras');
     const violetRadio = screen.getByRole('radio', { name: 'Violeta' });
     await user.click(violetRadio);
     expect(violetRadio).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByRole('radio', { name: 'Ardósia' })).toHaveAttribute('aria-checked', 'false');
+    const rocketRadio = screen.getByRole('radio', { name: 'Foguete' });
+    await user.click(rocketRadio);
+    expect(rocketRadio).toHaveAttribute('aria-checked', 'true');
     await user.click(screen.getByRole('button', { name: 'Criar lista' }));
 
     await waitFor(() => expect(screen.getByText('Compras')).toBeInTheDocument());
+    expect(repo.create).toHaveBeenCalledWith({
+      title: 'Compras',
+      color: 'violet',
+      illustration: 'rocket',
+    });
     expect(screen.getByText('0 de 1 tarefa concluída')).toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
 
