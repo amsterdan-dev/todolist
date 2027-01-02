@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateAuthSessionData, CreateAuthSessionErrors, CreateAuthSessionResponses, GetCurrentUserData, GetCurrentUserErrors, GetCurrentUserResponses, GetHealthData, GetHealthErrors, GetHealthResponses, SignOutAuthSessionData, SignOutAuthSessionErrors, SignOutAuthSessionResponses } from './types.gen';
+import type { CreateAuthSessionData, CreateAuthSessionErrors, CreateAuthSessionResponses, CreateListData, CreateListErrors, CreateListResponses, DeleteListData, DeleteListErrors, DeleteListResponses, GetCurrentUserData, GetCurrentUserErrors, GetCurrentUserResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetListByIdData, GetListByIdErrors, GetListByIdResponses, ListUserListsData, ListUserListsErrors, ListUserListsResponses, ReorderListsData, ReorderListsErrors, ReorderListsResponses, SignOutAuthSessionData, SignOutAuthSessionErrors, SignOutAuthSessionResponses, UpdateListData, UpdateListErrors, UpdateListResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -39,6 +39,57 @@ export const createAuthSession = <ThrowOnError extends boolean = false>(options:
  * Sign out and clear the session cookie (idempotent)
  */
 export const signOutAuthSession = <ThrowOnError extends boolean = false>(options?: Options<SignOutAuthSessionData, ThrowOnError>): RequestResult<SignOutAuthSessionResponses, SignOutAuthSessionErrors, ThrowOnError> => (options?.client ?? client).post<SignOutAuthSessionResponses, SignOutAuthSessionErrors, ThrowOnError>({ url: '/api/auth/sign-out', ...options });
+
+/**
+ * List all todo lists owned by the authenticated user
+ */
+export const listUserLists = <ThrowOnError extends boolean = false>(options?: Options<ListUserListsData, ThrowOnError>): RequestResult<ListUserListsResponses, ListUserListsErrors, ThrowOnError> => (options?.client ?? client).get<ListUserListsResponses, ListUserListsErrors, ThrowOnError>({ url: '/api/lists', ...options });
+
+/**
+ * Create a new todo list
+ */
+export const createList = <ThrowOnError extends boolean = false>(options: Options<CreateListData, ThrowOnError>): RequestResult<CreateListResponses, CreateListErrors, ThrowOnError> => (options.client ?? client).post<CreateListResponses, CreateListErrors, ThrowOnError>({
+    url: '/api/lists',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Atomically reorder all todo lists of the authenticated user
+ */
+export const reorderLists = <ThrowOnError extends boolean = false>(options: Options<ReorderListsData, ThrowOnError>): RequestResult<ReorderListsResponses, ReorderListsErrors, ThrowOnError> => (options.client ?? client).put<ReorderListsResponses, ReorderListsErrors, ThrowOnError>({
+    url: '/api/lists/reorder',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Delete a todo list and cascade-delete all of its tasks
+ */
+export const deleteList = <ThrowOnError extends boolean = false>(options: Options<DeleteListData, ThrowOnError>): RequestResult<DeleteListResponses, DeleteListErrors, ThrowOnError> => (options.client ?? client).delete<DeleteListResponses, DeleteListErrors, ThrowOnError>({ url: '/api/lists/{listId}', ...options });
+
+/**
+ * Get a single todo list summary by ID
+ */
+export const getListById = <ThrowOnError extends boolean = false>(options: Options<GetListByIdData, ThrowOnError>): RequestResult<GetListByIdResponses, GetListByIdErrors, ThrowOnError> => (options.client ?? client).get<GetListByIdResponses, GetListByIdErrors, ThrowOnError>({ url: '/api/lists/{listId}', ...options });
+
+/**
+ * Update title, color, and illustration of a todo list
+ */
+export const updateList = <ThrowOnError extends boolean = false>(options: Options<UpdateListData, ThrowOnError>): RequestResult<UpdateListResponses, UpdateListErrors, ThrowOnError> => (options.client ?? client).put<UpdateListResponses, UpdateListErrors, ThrowOnError>({
+    url: '/api/lists/{listId}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
 
 /**
  * Liveness health check

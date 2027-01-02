@@ -18,6 +18,7 @@ import (
 	"github.com/amsterdan-dev/todolist/apps/api/internal/app"
 	authfirebase "github.com/amsterdan-dev/todolist/apps/api/internal/features/auth/infra/firebase"
 	authpg "github.com/amsterdan-dev/todolist/apps/api/internal/features/auth/infra/postgres"
+	listspg "github.com/amsterdan-dev/todolist/apps/api/internal/features/lists/infra/postgres"
 	"github.com/amsterdan-dev/todolist/apps/api/internal/platform/config"
 	"github.com/amsterdan-dev/todolist/apps/api/internal/platform/db"
 	"github.com/amsterdan-dev/todolist/apps/api/internal/platform/observability"
@@ -152,9 +153,11 @@ func runServer() error {
 		TrustEdgeProxy:  cfg.TrustEdgeProxy,
 		Logger:          logger,
 		Clock:           clock.System{},
+		Transactor:      db.NewPostgresTransactor(pool),
 		ReadyPinger:     pool,
 		UserRepo:        authpg.NewUserRepository(pool),
 		IdentityGateway: fbGateway,
+		ListRepo:        listspg.NewListRepository(pool),
 	})
 
 	srv := &http.Server{

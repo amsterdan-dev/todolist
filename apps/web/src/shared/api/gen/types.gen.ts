@@ -9,7 +9,7 @@ export type ClientOptions = {
  *
  * Stable UPPER_SNAKE_CASE error code returned by the TodoList API.
  */
-export type ApiErrorCode = 'EMAIL_NOT_VERIFIED' | 'FORBIDDEN' | 'INTERNAL_SERVER_ERROR' | 'INVALID_AUTH_TOKEN' | 'INVALID_DISPLAY_NAME' | 'INVALID_EMAIL' | 'INVALID_ID' | 'INVALID_POSITION' | 'INVALID_USER_ID' | 'METHOD_NOT_ALLOWED' | 'NOT_READY' | 'PAYLOAD_TOO_LARGE' | 'TOO_MANY_REQUESTS' | 'UNAUTHORIZED' | 'UPSTREAM_UNAVAILABLE' | 'VALIDATION_FAILED';
+export type ApiErrorCode = 'EMAIL_NOT_VERIFIED' | 'FORBIDDEN' | 'INTERNAL_SERVER_ERROR' | 'INVALID_AUTH_TOKEN' | 'INVALID_DISPLAY_NAME' | 'INVALID_EMAIL' | 'INVALID_ID' | 'INVALID_LIST_COLOR' | 'INVALID_LIST_ILLUSTRATION' | 'INVALID_LIST_REORDER' | 'INVALID_LIST_TITLE' | 'INVALID_POSITION' | 'INVALID_USER_ID' | 'LIST_LIMIT_REACHED' | 'LIST_NOT_FOUND' | 'METHOD_NOT_ALLOWED' | 'NOT_READY' | 'PAYLOAD_TOO_LARGE' | 'TOO_MANY_REQUESTS' | 'UNAUTHORIZED' | 'UPSTREAM_UNAVAILABLE' | 'VALIDATION_FAILED';
 
 export type ApiProblemDetails = {
     code: ApiErrorCode;
@@ -36,6 +36,21 @@ export type Cookie = {
     Secure: boolean;
     Unparsed: Array<string> | null;
     Value: string;
+};
+
+export type CreateListRequestBody = {
+    /**
+     * Optional list color (defaults to slate).
+     */
+    color?: 'slate' | 'blue' | 'emerald' | 'amber' | 'rose' | 'violet';
+    /**
+     * Optional 2D SVG cover illustration (defaults to sunburst).
+     */
+    illustration?: 'sunburst' | 'botanical' | 'wave' | 'mountain' | 'rocket' | 'books' | 'coffee' | 'music' | 'palette' | 'compass' | 'lightning' | 'garden' | 'city' | 'paper-plane' | 'stars';
+    /**
+     * List title (1..80 characters).
+     */
+    title: string;
 };
 
 export type CreateSessionRequestBody = {
@@ -66,6 +81,50 @@ export type ErrorDetail = {
 
 export type HealthResponseBody = {
     status: string;
+};
+
+export type ListResponse = {
+    color: 'slate' | 'blue' | 'emerald' | 'amber' | 'rose' | 'violet';
+    createdAt: string;
+    id: string;
+    illustration: 'sunburst' | 'botanical' | 'wave' | 'mountain' | 'rocket' | 'books' | 'coffee' | 'music' | 'palette' | 'compass' | 'lightning' | 'garden' | 'city' | 'paper-plane' | 'stars';
+    position: number;
+    title: string;
+    updatedAt: string;
+};
+
+export type ListSummaryResponse = {
+    color: 'slate' | 'blue' | 'emerald' | 'amber' | 'rose' | 'violet';
+    completedTasks: number;
+    createdAt: string;
+    id: string;
+    illustration: 'sunburst' | 'botanical' | 'wave' | 'mountain' | 'rocket' | 'books' | 'coffee' | 'music' | 'palette' | 'compass' | 'lightning' | 'garden' | 'city' | 'paper-plane' | 'stars';
+    position: number;
+    title: string;
+    totalTasks: number;
+    updatedAt: string;
+};
+
+export type ReorderListsRequestBody = {
+    /**
+     * Complete ordered list of all user list UUIDs.
+     */
+    orderedListIds: Array<string> | null;
+};
+
+export type UpdateListRequestBody = {
+    /**
+     * List color.
+     */
+    color: 'slate' | 'blue' | 'emerald' | 'amber' | 'rose' | 'violet';
+    /**
+     * 2D SVG cover illustration.
+     */
+    illustration: 'sunburst' | 'botanical' | 'wave' | 'mountain' | 'rocket' | 'books' | 'coffee' | 'music' | 'palette' | 'compass' | 'lightning' | 'garden' | 'city' | 'paper-plane' | 'stars';
+    /**
+     * List title (1..80 characters).
+     */
+    title: string;
 };
 
 export type UserResponse = {
@@ -196,6 +255,307 @@ export type SignOutAuthSessionResponses = {
 };
 
 export type SignOutAuthSessionResponse = SignOutAuthSessionResponses[keyof SignOutAuthSessionResponses];
+
+export type ListUserListsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/lists';
+};
+
+export type ListUserListsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ApiProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ApiProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ApiProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ApiProblemDetails;
+};
+
+export type ListUserListsError = ListUserListsErrors[keyof ListUserListsErrors];
+
+export type ListUserListsResponses = {
+    /**
+     * OK
+     */
+    200: Array<ListSummaryResponse> | null;
+};
+
+export type ListUserListsResponse = ListUserListsResponses[keyof ListUserListsResponses];
+
+export type CreateListData = {
+    body: CreateListRequestBody;
+    path?: never;
+    query?: never;
+    url: '/api/lists';
+};
+
+export type CreateListErrors = {
+    /**
+     * Bad Request
+     */
+    400: ApiProblemDetails;
+    /**
+     * Unauthorized
+     */
+    401: ApiProblemDetails;
+    /**
+     * Request Entity Too Large
+     */
+    413: ApiProblemDetails;
+    /**
+     * Unprocessable Entity
+     */
+    422: ApiProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ApiProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ApiProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ApiProblemDetails;
+};
+
+export type CreateListError = CreateListErrors[keyof CreateListErrors];
+
+export type CreateListResponses = {
+    /**
+     * Created
+     */
+    201: ListResponse;
+};
+
+export type CreateListResponse = CreateListResponses[keyof CreateListResponses];
+
+export type ReorderListsData = {
+    body: ReorderListsRequestBody;
+    path?: never;
+    query?: never;
+    url: '/api/lists/reorder';
+};
+
+export type ReorderListsErrors = {
+    /**
+     * Bad Request
+     */
+    400: ApiProblemDetails;
+    /**
+     * Unauthorized
+     */
+    401: ApiProblemDetails;
+    /**
+     * Request Entity Too Large
+     */
+    413: ApiProblemDetails;
+    /**
+     * Unprocessable Entity
+     */
+    422: ApiProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ApiProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ApiProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ApiProblemDetails;
+};
+
+export type ReorderListsError = ReorderListsErrors[keyof ReorderListsErrors];
+
+export type ReorderListsResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type ReorderListsResponse = ReorderListsResponses[keyof ReorderListsResponses];
+
+export type DeleteListData = {
+    body?: never;
+    path: {
+        /**
+         * UUIDv7 identifier of the list.
+         */
+        listId: string;
+    };
+    query?: never;
+    url: '/api/lists/{listId}';
+};
+
+export type DeleteListErrors = {
+    /**
+     * Bad Request
+     */
+    400: ApiProblemDetails;
+    /**
+     * Unauthorized
+     */
+    401: ApiProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ApiProblemDetails;
+    /**
+     * Unprocessable Entity
+     */
+    422: ApiProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ApiProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ApiProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ApiProblemDetails;
+};
+
+export type DeleteListError = DeleteListErrors[keyof DeleteListErrors];
+
+export type DeleteListResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type DeleteListResponse = DeleteListResponses[keyof DeleteListResponses];
+
+export type GetListByIdData = {
+    body?: never;
+    path: {
+        /**
+         * UUIDv7 identifier of the list.
+         */
+        listId: string;
+    };
+    query?: never;
+    url: '/api/lists/{listId}';
+};
+
+export type GetListByIdErrors = {
+    /**
+     * Bad Request
+     */
+    400: ApiProblemDetails;
+    /**
+     * Unauthorized
+     */
+    401: ApiProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ApiProblemDetails;
+    /**
+     * Unprocessable Entity
+     */
+    422: ApiProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ApiProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ApiProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ApiProblemDetails;
+};
+
+export type GetListByIdError = GetListByIdErrors[keyof GetListByIdErrors];
+
+export type GetListByIdResponses = {
+    /**
+     * OK
+     */
+    200: ListSummaryResponse;
+};
+
+export type GetListByIdResponse = GetListByIdResponses[keyof GetListByIdResponses];
+
+export type UpdateListData = {
+    body: UpdateListRequestBody;
+    path: {
+        /**
+         * UUIDv7 identifier of the list.
+         */
+        listId: string;
+    };
+    query?: never;
+    url: '/api/lists/{listId}';
+};
+
+export type UpdateListErrors = {
+    /**
+     * Bad Request
+     */
+    400: ApiProblemDetails;
+    /**
+     * Unauthorized
+     */
+    401: ApiProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ApiProblemDetails;
+    /**
+     * Request Entity Too Large
+     */
+    413: ApiProblemDetails;
+    /**
+     * Unprocessable Entity
+     */
+    422: ApiProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ApiProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ApiProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ApiProblemDetails;
+};
+
+export type UpdateListError = UpdateListErrors[keyof UpdateListErrors];
+
+export type UpdateListResponses = {
+    /**
+     * OK
+     */
+    200: ListResponse;
+};
+
+export type UpdateListResponse = UpdateListResponses[keyof UpdateListResponses];
 
 export type GetHealthData = {
     body?: never;

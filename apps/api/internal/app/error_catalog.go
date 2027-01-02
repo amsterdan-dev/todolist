@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	authdomain "github.com/amsterdan-dev/todolist/apps/api/internal/features/auth/domain"
+	listsdomain "github.com/amsterdan-dev/todolist/apps/api/internal/features/lists/domain"
 	"github.com/amsterdan-dev/todolist/apps/api/internal/platform/httpapi"
 	"github.com/amsterdan-dev/todolist/apps/api/internal/shared/domainerr"
 )
@@ -14,6 +15,7 @@ func AllErrorCodes() []domainerr.Code {
 	groups := [][]domainerr.Code{
 		domainerr.BaseErrorCodes(),
 		authdomain.ErrorCodes(),
+		listsdomain.ErrorCodes(),
 		httpapi.EdgeErrorCodes(),
 	}
 
