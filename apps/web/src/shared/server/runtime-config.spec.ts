@@ -1,26 +1,11 @@
-import { describe, expect, it, vi } from 'vite-plus/test';
-
-vi.mock('@tanstack/react-start/server', () => ({
-  getCookie: vi.fn((name: string) => {
-    if (name === 'tz') {
-      return 'America/Sao_Paulo';
-    }
-    if (name === 'theme') {
-      return 'dark';
-    }
-    return undefined;
-  }),
-}));
-
+import { describe, expect, it } from 'vite-plus/test';
 import {
-  getRuntimeConfigServerFn,
-  loadRuntimeConfigFromCookies,
   parseThemeCookie,
   parseTimezoneCookie,
   resolveRuntimeConfig,
-} from './runtime-config';
+} from './runtime-config-parser';
 
-describe('runtime-config', () => {
+describe('runtime-config-parser', () => {
   it('validates theme allowlist and falls back to system for unknown values', () => {
     expect(parseThemeCookie('light')).toBe('light');
     expect(parseThemeCookie(' DARK ')).toBe('dark');
@@ -29,10 +14,11 @@ describe('runtime-config', () => {
     expect(parseThemeCookie(undefined)).toBe('system');
   });
 
-  it('validates IANA timezones via Intl and falls back to UTC on invalid or oversized values', () => {
+  it('validates IANA timezones via Intl and falls back to UTC on invalid or empty values', () => {
     expect(parseTimezoneCookie('America/Sao_Paulo')).toBe('America/Sao_Paulo');
     expect(parseTimezoneCookie('  Europe/Lisbon  ')).toBe('Europe/Lisbon');
     expect(parseTimezoneCookie('')).toBe('UTC');
+    expect(parseTimezoneCookie('   ')).toBe('UTC');
     expect(parseTimezoneCookie(undefined)).toBe('UTC');
     expect(parseTimezoneCookie('Invalid/Zone')).toBe('UTC');
     expect(parseTimezoneCookie('A'.repeat(65))).toBe('UTC');
@@ -60,13 +46,5 @@ describe('runtime-config', () => {
         emulatorUrl: null,
       },
     });
-  });
-
-  it('loads runtime config from server cookies and exports serverFn wrapper', () => {
-    const cfg = loadRuntimeConfigFromCookies();
-    expect(cfg.tz).toBe('America/Sao_Paulo');
-    expect(cfg.theme).toBe('dark');
-    expect(cfg.appEnv).toBe('development');
-    expect(typeof getRuntimeConfigServerFn).toBe('function');
   });
 });

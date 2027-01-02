@@ -33,23 +33,21 @@ export function runBrowserApiFetch(opts: ApiFetchOptions): Promise<Response> {
   return createBrowserFetch()(opts.input, opts.init);
 }
 
-export function runServerApiFetch(opts: ApiFetchOptions): Promise<Response> {
-  return executeSsrApiFetch(
-    opts.input,
-    opts.init,
-    {
-      request: getRequest(),
-      appendSetCookie: (cookie) => {
-        appendResponseHeader('set-cookie', cookie);
-      },
-    },
-    getDefaultSsrApiFetchDeps(),
-  );
-}
-
 export const isomorphicApiFetch = createIsomorphicFn()
   .client(runBrowserApiFetch)
-  .server(runServerApiFetch);
+  .server((opts: ApiFetchOptions): Promise<Response> =>
+    executeSsrApiFetch(
+      opts.input,
+      opts.init,
+      {
+        request: getRequest(),
+        appendSetCookie: (cookie) => {
+          appendResponseHeader('set-cookie', cookie);
+        },
+      },
+      getDefaultSsrApiFetchDeps(),
+    ),
+  );
 
 export function createStatelessApiClient(customFetch?: typeof fetch): Client {
   const fetchImpl: typeof fetch =
@@ -63,7 +61,7 @@ export function createStatelessApiClient(customFetch?: typeof fetch): Client {
 export const apiClient: Client = createStatelessApiClient();
 
 export function unwrapApiResult<TData, TError>(result: ApiResultShape<TData, TError>): TData {
-  const status = result.response?.status ?? 500;
+  const status = result.response?.status ?? 503;
   const retryAfter = result.response?.headers.get('retry-after');
   if (result.error !== undefined) {
     throw toApiProblemError(result.error, status, retryAfter);

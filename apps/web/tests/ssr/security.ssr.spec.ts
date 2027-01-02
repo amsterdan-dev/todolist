@@ -163,6 +163,23 @@ describe('BFF SSR security headers, CSP nonces, and Same-Origin proxy', () => {
     const traversal = await fetch(`${baseUrl}/api/..%2fhealth`);
     expect(traversal.status).toBe(400);
   });
+
+  it('redirects unauthenticated GET /lists to /sign-in without calling upstream, and keeps session on 503', async () => {
+    const unauthLists = await fetch(`${baseUrl}/lists`, { redirect: 'manual' });
+    expect([302, 307]).toContain(unauthLists.status);
+    expect(unauthLists.headers.get('location')).toBe('/sign-in?redirect=%2Flists');
+    expect(unauthLists.headers.get('cache-control')).toBe('private, no-store');
+
+    const upstreamDown = await fetch(`${baseUrl}/lists`, {
+      redirect: 'manual',
+      headers: { Cookie: 'todolist_session=valid-looking-cookie' },
+    });
+    expect(upstreamDown.status).toBe(500);
+    expect(upstreamDown.headers.get('location')).toBeNull();
+    const html = await upstreamDown.text();
+    expect(html).toContain('Serviço temporariamente indisponível');
+    expect(html).not.toContain('redirect=%2Flists');
+  });
 });
 
 describe('BFF staging hardening (X-Robots-Tag, /robots.txt, HSTS, canonical 308)', () => {

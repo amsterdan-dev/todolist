@@ -1,13 +1,32 @@
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, useNavigate } from '@tanstack/react-router';
+import { resolveAppErrorMessage } from '@/app/error-catalog';
+import { AuthPage, parseSafeRedirectPath, type AuthTabMode } from '@/features/auth';
 
 export const Route = createFileRoute('/sign-in')({
-  component: SignInPlaceholder,
+  validateSearch: (search: Record<string, unknown>): { redirect?: string } =>
+    typeof search.redirect === 'string' ? { redirect: search.redirect } : {},
+  component: SignInRoute,
 });
 
-function SignInPlaceholder() {
+function SignInRoute() {
+  const navigate = useNavigate();
+  const { redirect } = Route.useSearch();
+  const targetPath = parseSafeRedirectPath(redirect);
+
+  function handleModeChange(nextMode: AuthTabMode) {
+    if (nextMode === 'sign-up') {
+      void navigate({ to: '/sign-up', search: redirect ? { redirect } : {} });
+    }
+  }
+
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center px-6 text-center">
-      <h1 className="text-2xl font-bold tracking-tight">Entrar</h1>
-    </main>
+    <AuthPage
+      mode="sign-in"
+      onModeChange={handleModeChange}
+      onAuthenticated={() => {
+        void navigate({ to: targetPath });
+      }}
+      resolveError={resolveAppErrorMessage}
+    />
   );
 }
