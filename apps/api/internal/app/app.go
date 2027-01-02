@@ -15,9 +15,13 @@ import (
 	authdomain "github.com/amsterdan-dev/todolist/apps/api/internal/features/auth/domain"
 	authhttp "github.com/amsterdan-dev/todolist/apps/api/internal/features/auth/infra/http"
 	authuc "github.com/amsterdan-dev/todolist/apps/api/internal/features/auth/usecase"
+	listsdomain "github.com/amsterdan-dev/todolist/apps/api/internal/features/lists/domain"
+	listshttp "github.com/amsterdan-dev/todolist/apps/api/internal/features/lists/infra/http"
+	listsuc "github.com/amsterdan-dev/todolist/apps/api/internal/features/lists/usecase"
 	"github.com/amsterdan-dev/todolist/apps/api/internal/platform/httpapi"
 	"github.com/amsterdan-dev/todolist/apps/api/internal/platform/observability"
 	"github.com/amsterdan-dev/todolist/apps/api/internal/shared/clock"
+	"github.com/amsterdan-dev/todolist/apps/api/internal/shared/tx"
 )
 
 const (
@@ -35,13 +39,16 @@ type ReadyPinger interface {
 
 // RouterOptions configures the HTTP router and Huma v2 API built by the Composition Root.
 type RouterOptions struct {
-	AppEnv          string
-	TrustEdgeProxy  bool
-	Logger          *slog.Logger
-	Clock           clock.Clock
-	ReadyPinger     ReadyPinger
-	UserRepo        authdomain.UserRepository
-	IdentityGateway authuc.IdentityGateway
+	AppEnv           string
+	TrustEdgeProxy   bool
+	Logger           *slog.Logger
+	Clock            clock.Clock
+	Transactor       tx.Transactor
+	ReadyPinger      ReadyPinger
+	UserRepo         authdomain.UserRepository
+	IdentityGateway  authuc.IdentityGateway
+	ListRepo         listsdomain.ListRepository
+	TaskCountsReader listsuc.TaskCountsReader
 }
 
 type healthResponse struct {
@@ -146,6 +153,23 @@ func registerFeatureRoutes(api huma.API, opts RouterOptions, clk clock.Clock) {
 		httpapi.NewUserRateLimiter(authenticatedAPIRPM, time.Minute, opts.TrustEdgeProxy),
 	))
 	authhttp.RegisterAuthenticatedRoutes(authGroup, authDeps)
+
+	txMgr := opts.Transactor
+	if txMgr == nil {
+		txMgr = tx.Noop{}
+	}
+	taskCounts := opts.TaskCountsReader
+	if taskCounts == nil {
+		taskCounts = zeroTaskCountsReader{}
+	}
+	listshttp.RegisterRoutes(authGroup, listshttp.HandlerDeps{
+		CreateList:    listsuc.NewCreateList(opts.ListRepo, txMgr, clk),
+		ListUserLists: listsuc.NewListUserLists(opts.ListRepo, taskCounts),
+		GetListByID:   listsuc.NewGetListByID(opts.ListRepo, taskCounts),
+		UpdateList:    listsuc.NewUpdateList(opts.ListRepo, clk),
+		ReorderLists:  listsuc.NewReorderLists(opts.ListRepo, txMgr, clk),
+		DeleteList:    listsuc.NewDeleteList(opts.ListRepo),
+	})
 }
 
 func scopedPathMiddleware(prefix string, mw func(http.Handler) http.Handler) func(http.Handler) http.Handler {
