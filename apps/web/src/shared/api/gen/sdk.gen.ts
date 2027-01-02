@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateAuthSessionData, CreateAuthSessionErrors, CreateAuthSessionResponses, CreateListData, CreateListErrors, CreateListResponses, DeleteListData, DeleteListErrors, DeleteListResponses, GetCurrentUserData, GetCurrentUserErrors, GetCurrentUserResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetListByIdData, GetListByIdErrors, GetListByIdResponses, ListUserListsData, ListUserListsErrors, ListUserListsResponses, ReorderListsData, ReorderListsErrors, ReorderListsResponses, SignOutAuthSessionData, SignOutAuthSessionErrors, SignOutAuthSessionResponses, UpdateListData, UpdateListErrors, UpdateListResponses } from './types.gen';
+import type { CreateAuthSessionData, CreateAuthSessionErrors, CreateAuthSessionResponses, CreateListData, CreateListErrors, CreateListResponses, CreateTaskData, CreateTaskErrors, CreateTaskResponses, DeleteListData, DeleteListErrors, DeleteListResponses, DeleteTaskData, DeleteTaskErrors, DeleteTaskResponses, GetCurrentUserData, GetCurrentUserErrors, GetCurrentUserResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetListByIdData, GetListByIdErrors, GetListByIdResponses, ListTasksByListData, ListTasksByListErrors, ListTasksByListResponses, ListUserListsData, ListUserListsErrors, ListUserListsResponses, ReorderListsData, ReorderListsErrors, ReorderListsResponses, ReorderTasksData, ReorderTasksErrors, ReorderTasksResponses, SignOutAuthSessionData, SignOutAuthSessionErrors, SignOutAuthSessionResponses, ToggleTaskStatusData, ToggleTaskStatusErrors, ToggleTaskStatusResponses, UpdateListData, UpdateListErrors, UpdateListResponses, UpdateTaskData, UpdateTaskErrors, UpdateTaskResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -90,6 +90,57 @@ export const updateList = <ThrowOnError extends boolean = false>(options: Option
         ...options.headers
     }
 });
+
+/**
+ * List all tasks in a list with optional status and priority filters
+ */
+export const listTasksByList = <ThrowOnError extends boolean = false>(options: Options<ListTasksByListData, ThrowOnError>): RequestResult<ListTasksByListResponses, ListTasksByListErrors, ThrowOnError> => (options.client ?? client).get<ListTasksByListResponses, ListTasksByListErrors, ThrowOnError>({ url: '/api/lists/{listId}/tasks', ...options });
+
+/**
+ * Create a new task inside a list
+ */
+export const createTask = <ThrowOnError extends boolean = false>(options: Options<CreateTaskData, ThrowOnError>): RequestResult<CreateTaskResponses, CreateTaskErrors, ThrowOnError> => (options.client ?? client).post<CreateTaskResponses, CreateTaskErrors, ThrowOnError>({
+    url: '/api/lists/{listId}/tasks',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Atomically reorder all tasks inside a list
+ */
+export const reorderTasks = <ThrowOnError extends boolean = false>(options: Options<ReorderTasksData, ThrowOnError>): RequestResult<ReorderTasksResponses, ReorderTasksErrors, ThrowOnError> => (options.client ?? client).put<ReorderTasksResponses, ReorderTasksErrors, ThrowOnError>({
+    url: '/api/lists/{listId}/tasks/reorder',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Permanently delete a task
+ */
+export const deleteTask = <ThrowOnError extends boolean = false>(options: Options<DeleteTaskData, ThrowOnError>): RequestResult<DeleteTaskResponses, DeleteTaskErrors, ThrowOnError> => (options.client ?? client).delete<DeleteTaskResponses, DeleteTaskErrors, ThrowOnError>({ url: '/api/tasks/{taskId}', ...options });
+
+/**
+ * Replace editable fields of a task (explicit null clears description or dueDate)
+ */
+export const updateTask = <ThrowOnError extends boolean = false>(options: Options<UpdateTaskData, ThrowOnError>): RequestResult<UpdateTaskResponses, UpdateTaskErrors, ThrowOnError> => (options.client ?? client).put<UpdateTaskResponses, UpdateTaskErrors, ThrowOnError>({
+    url: '/api/tasks/{taskId}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Toggle a task between pending and completed
+ */
+export const toggleTaskStatus = <ThrowOnError extends boolean = false>(options: Options<ToggleTaskStatusData, ThrowOnError>): RequestResult<ToggleTaskStatusResponses, ToggleTaskStatusErrors, ThrowOnError> => (options.client ?? client).post<ToggleTaskStatusResponses, ToggleTaskStatusErrors, ThrowOnError>({ url: '/api/tasks/{taskId}/toggle', ...options });
 
 /**
  * Liveness health check

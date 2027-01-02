@@ -15,10 +15,14 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/amsterdan-dev/todolist/apps/api/internal/app"
 	authfirebase "github.com/amsterdan-dev/todolist/apps/api/internal/features/auth/infra/firebase"
 	authpg "github.com/amsterdan-dev/todolist/apps/api/internal/features/auth/infra/postgres"
+	authuc "github.com/amsterdan-dev/todolist/apps/api/internal/features/auth/usecase"
 	listspg "github.com/amsterdan-dev/todolist/apps/api/internal/features/lists/infra/postgres"
+	taskspg "github.com/amsterdan-dev/todolist/apps/api/internal/features/tasks/infra/postgres"
 	"github.com/amsterdan-dev/todolist/apps/api/internal/platform/config"
 	"github.com/amsterdan-dev/todolist/apps/api/internal/platform/db"
 	"github.com/amsterdan-dev/todolist/apps/api/internal/platform/observability"
@@ -148,18 +152,7 @@ func runServer() error {
 		return err
 	}
 
-	router, _ := app.NewRouter(app.RouterOptions{
-		AppEnv:          string(cfg.AppEnv),
-		TrustEdgeProxy:  cfg.TrustEdgeProxy,
-		Logger:          logger,
-		Clock:           clock.System{},
-		Transactor:      db.NewPostgresTransactor(pool),
-		ReadyPinger:     pool,
-		UserRepo:        authpg.NewUserRepository(pool),
-		IdentityGateway: fbGateway,
-		ListRepo:        listspg.NewListRepository(pool),
-	})
-
+	router := buildServerRouter(cfg, logger, pool, fbGateway)
 	srv := &http.Server{
 		Addr:              fmt.Sprintf(":%d", cfg.Port),
 		Handler:           router,
@@ -168,8 +161,29 @@ func runServer() error {
 		WriteTimeout:      serverWriteTimeout,
 		IdleTimeout:       serverIdleTimeout,
 	}
-
 	return serveWithGracefulShutdown(srv, logger, cfg)
+}
+
+func buildServerRouter(
+	cfg config.ServerConfig,
+	logger *slog.Logger,
+	pool *pgxpool.Pool,
+	fbGateway authuc.IdentityGateway,
+) http.Handler {
+	router, _ := app.NewRouter(app.RouterOptions{
+		AppEnv:           string(cfg.AppEnv),
+		TrustEdgeProxy:   cfg.TrustEdgeProxy,
+		Logger:           logger,
+		Clock:            clock.System{},
+		Transactor:       db.NewPostgresTransactor(pool),
+		ReadyPinger:      pool,
+		UserRepo:         authpg.NewUserRepository(pool),
+		IdentityGateway:  fbGateway,
+		ListRepo:         listspg.NewListRepository(pool),
+		TaskRepo:         taskspg.NewTaskRepository(pool),
+		TaskCountsReader: app.NewTaskCountsAdapter(taskspg.NewTaskCountsQuery(pool)),
+	})
+	return router
 }
 
 func serveWithGracefulShutdown(srv *http.Server, logger *slog.Logger, cfg config.ServerConfig) error {

@@ -13,6 +13,7 @@ import (
 	"github.com/amsterdan-dev/todolist/apps/api/internal/app"
 	authdomain "github.com/amsterdan-dev/todolist/apps/api/internal/features/auth/domain"
 	listsdomain "github.com/amsterdan-dev/todolist/apps/api/internal/features/lists/domain"
+	tasksdomain "github.com/amsterdan-dev/todolist/apps/api/internal/features/tasks/domain"
 	"github.com/amsterdan-dev/todolist/apps/api/internal/platform/httpapi"
 	"github.com/amsterdan-dev/todolist/apps/api/internal/shared/domainerr"
 )
@@ -217,6 +218,7 @@ func TestApiErrorCodeCatalogComplete(t *testing.T) {
 	catalog := app.AllErrorCodes()
 	required := append(domainerr.BaseErrorCodes(), authdomain.ErrorCodes()...)
 	required = append(required, listsdomain.ErrorCodes()...)
+	required = append(required, tasksdomain.ErrorCodes()...)
 	required = append(required, httpapi.EdgeErrorCodes()...)
 	for _, code := range required {
 		if !slices.Contains(catalog, code) {

@@ -9,7 +9,7 @@ export type ClientOptions = {
  *
  * Stable UPPER_SNAKE_CASE error code returned by the TodoList API.
  */
-export type ApiErrorCode = 'EMAIL_NOT_VERIFIED' | 'FORBIDDEN' | 'INTERNAL_SERVER_ERROR' | 'INVALID_AUTH_TOKEN' | 'INVALID_DISPLAY_NAME' | 'INVALID_EMAIL' | 'INVALID_ID' | 'INVALID_LIST_COLOR' | 'INVALID_LIST_ILLUSTRATION' | 'INVALID_LIST_REORDER' | 'INVALID_LIST_TITLE' | 'INVALID_POSITION' | 'INVALID_USER_ID' | 'LIST_LIMIT_REACHED' | 'LIST_NOT_FOUND' | 'METHOD_NOT_ALLOWED' | 'NOT_READY' | 'PAYLOAD_TOO_LARGE' | 'TOO_MANY_REQUESTS' | 'UNAUTHORIZED' | 'UPSTREAM_UNAVAILABLE' | 'VALIDATION_FAILED';
+export type ApiErrorCode = 'EMAIL_NOT_VERIFIED' | 'FORBIDDEN' | 'INTERNAL_SERVER_ERROR' | 'INVALID_AUTH_TOKEN' | 'INVALID_DISPLAY_NAME' | 'INVALID_EMAIL' | 'INVALID_ID' | 'INVALID_LIST_COLOR' | 'INVALID_LIST_ILLUSTRATION' | 'INVALID_LIST_REORDER' | 'INVALID_LIST_TITLE' | 'INVALID_POSITION' | 'INVALID_TASK_DESCRIPTION' | 'INVALID_TASK_DUE_DATE' | 'INVALID_TASK_PRIORITY' | 'INVALID_TASK_REORDER' | 'INVALID_TASK_STATUS' | 'INVALID_TASK_TITLE' | 'INVALID_USER_ID' | 'LIST_LIMIT_REACHED' | 'LIST_NOT_FOUND' | 'METHOD_NOT_ALLOWED' | 'NOT_READY' | 'PAYLOAD_TOO_LARGE' | 'TASK_LIMIT_REACHED' | 'TASK_NOT_FOUND' | 'TOO_MANY_REQUESTS' | 'UNAUTHORIZED' | 'UPSTREAM_UNAVAILABLE' | 'VALIDATION_FAILED';
 
 export type ApiProblemDetails = {
     code: ApiErrorCode;
@@ -64,6 +64,25 @@ export type CreateSessionRequestBody = {
     name?: string;
 };
 
+export type CreateTaskRequestBody = {
+    /**
+     * Optional task description (up to 1000 characters).
+     */
+    description?: string | null;
+    /**
+     * Optional civil due date (YYYY-MM-DD).
+     */
+    dueDate?: string | null;
+    /**
+     * Optional priority (defaults to medium).
+     */
+    priority?: 'low' | 'medium' | 'high';
+    /**
+     * Task title (1..160 characters).
+     */
+    title: string;
+};
+
 export type ErrorDetail = {
     /**
      * Where the error occurred, e.g. 'body.items[3].tags' or 'path.thing-id'
@@ -112,6 +131,30 @@ export type ReorderListsRequestBody = {
     orderedListIds: Array<string> | null;
 };
 
+export type ReorderTasksRequestBody = {
+    /**
+     * Complete ordered list of all task UUIDs in the list.
+     */
+    orderedTaskIds: Array<string> | null;
+};
+
+export type TaskResponse = {
+    completedAt: string | null;
+    createdAt: string;
+    description: string | null;
+    /**
+     * Calendar date in YYYY-MM-DD format without timezone.
+     */
+    dueDate: string | null;
+    id: string;
+    listId: string;
+    position: number;
+    priority: 'low' | 'medium' | 'high';
+    status: 'pending' | 'completed';
+    title: string;
+    updatedAt: string;
+};
+
 export type UpdateListRequestBody = {
     /**
      * List color.
@@ -123,6 +166,25 @@ export type UpdateListRequestBody = {
     illustration: 'sunburst' | 'botanical' | 'wave' | 'mountain' | 'rocket' | 'books' | 'coffee' | 'music' | 'palette' | 'compass' | 'lightning' | 'garden' | 'city' | 'paper-plane' | 'stars';
     /**
      * List title (1..80 characters).
+     */
+    title: string;
+};
+
+export type UpdateTaskRequestBody = {
+    /**
+     * Task description; send null to clear.
+     */
+    description: string | null;
+    /**
+     * Civil due date (YYYY-MM-DD); send null to clear.
+     */
+    dueDate: string | null;
+    /**
+     * Task priority.
+     */
+    priority: 'low' | 'medium' | 'high';
+    /**
+     * Task title (1..160 characters).
      */
     title: string;
 };
@@ -556,6 +618,351 @@ export type UpdateListResponses = {
 };
 
 export type UpdateListResponse = UpdateListResponses[keyof UpdateListResponses];
+
+export type ListTasksByListData = {
+    body?: never;
+    path: {
+        /**
+         * UUIDv7 identifier of the parent list.
+         */
+        listId: string;
+    };
+    query?: {
+        /**
+         * Optional completion status filter.
+         */
+        status?: 'pending' | 'completed';
+        /**
+         * Optional priority filter.
+         */
+        priority?: 'low' | 'medium' | 'high';
+    };
+    url: '/api/lists/{listId}/tasks';
+};
+
+export type ListTasksByListErrors = {
+    /**
+     * Bad Request
+     */
+    400: ApiProblemDetails;
+    /**
+     * Unauthorized
+     */
+    401: ApiProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ApiProblemDetails;
+    /**
+     * Unprocessable Entity
+     */
+    422: ApiProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ApiProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ApiProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ApiProblemDetails;
+};
+
+export type ListTasksByListError = ListTasksByListErrors[keyof ListTasksByListErrors];
+
+export type ListTasksByListResponses = {
+    /**
+     * OK
+     */
+    200: Array<TaskResponse> | null;
+};
+
+export type ListTasksByListResponse = ListTasksByListResponses[keyof ListTasksByListResponses];
+
+export type CreateTaskData = {
+    body: CreateTaskRequestBody;
+    path: {
+        /**
+         * UUIDv7 identifier of the parent list.
+         */
+        listId: string;
+    };
+    query?: never;
+    url: '/api/lists/{listId}/tasks';
+};
+
+export type CreateTaskErrors = {
+    /**
+     * Bad Request
+     */
+    400: ApiProblemDetails;
+    /**
+     * Unauthorized
+     */
+    401: ApiProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ApiProblemDetails;
+    /**
+     * Request Entity Too Large
+     */
+    413: ApiProblemDetails;
+    /**
+     * Unprocessable Entity
+     */
+    422: ApiProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ApiProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ApiProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ApiProblemDetails;
+};
+
+export type CreateTaskError = CreateTaskErrors[keyof CreateTaskErrors];
+
+export type CreateTaskResponses = {
+    /**
+     * Created
+     */
+    201: TaskResponse;
+};
+
+export type CreateTaskResponse = CreateTaskResponses[keyof CreateTaskResponses];
+
+export type ReorderTasksData = {
+    body: ReorderTasksRequestBody;
+    path: {
+        /**
+         * UUIDv7 identifier of the parent list.
+         */
+        listId: string;
+    };
+    query?: never;
+    url: '/api/lists/{listId}/tasks/reorder';
+};
+
+export type ReorderTasksErrors = {
+    /**
+     * Bad Request
+     */
+    400: ApiProblemDetails;
+    /**
+     * Unauthorized
+     */
+    401: ApiProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ApiProblemDetails;
+    /**
+     * Request Entity Too Large
+     */
+    413: ApiProblemDetails;
+    /**
+     * Unprocessable Entity
+     */
+    422: ApiProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ApiProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ApiProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ApiProblemDetails;
+};
+
+export type ReorderTasksError = ReorderTasksErrors[keyof ReorderTasksErrors];
+
+export type ReorderTasksResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type ReorderTasksResponse = ReorderTasksResponses[keyof ReorderTasksResponses];
+
+export type DeleteTaskData = {
+    body?: never;
+    path: {
+        /**
+         * UUIDv7 identifier of the task.
+         */
+        taskId: string;
+    };
+    query?: never;
+    url: '/api/tasks/{taskId}';
+};
+
+export type DeleteTaskErrors = {
+    /**
+     * Bad Request
+     */
+    400: ApiProblemDetails;
+    /**
+     * Unauthorized
+     */
+    401: ApiProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ApiProblemDetails;
+    /**
+     * Unprocessable Entity
+     */
+    422: ApiProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ApiProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ApiProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ApiProblemDetails;
+};
+
+export type DeleteTaskError = DeleteTaskErrors[keyof DeleteTaskErrors];
+
+export type DeleteTaskResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type DeleteTaskResponse = DeleteTaskResponses[keyof DeleteTaskResponses];
+
+export type UpdateTaskData = {
+    body: UpdateTaskRequestBody;
+    path: {
+        /**
+         * UUIDv7 identifier of the task.
+         */
+        taskId: string;
+    };
+    query?: never;
+    url: '/api/tasks/{taskId}';
+};
+
+export type UpdateTaskErrors = {
+    /**
+     * Bad Request
+     */
+    400: ApiProblemDetails;
+    /**
+     * Unauthorized
+     */
+    401: ApiProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ApiProblemDetails;
+    /**
+     * Request Entity Too Large
+     */
+    413: ApiProblemDetails;
+    /**
+     * Unprocessable Entity
+     */
+    422: ApiProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ApiProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ApiProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ApiProblemDetails;
+};
+
+export type UpdateTaskError = UpdateTaskErrors[keyof UpdateTaskErrors];
+
+export type UpdateTaskResponses = {
+    /**
+     * OK
+     */
+    200: TaskResponse;
+};
+
+export type UpdateTaskResponse = UpdateTaskResponses[keyof UpdateTaskResponses];
+
+export type ToggleTaskStatusData = {
+    body?: never;
+    path: {
+        /**
+         * UUIDv7 identifier of the task.
+         */
+        taskId: string;
+    };
+    query?: never;
+    url: '/api/tasks/{taskId}/toggle';
+};
+
+export type ToggleTaskStatusErrors = {
+    /**
+     * Bad Request
+     */
+    400: ApiProblemDetails;
+    /**
+     * Unauthorized
+     */
+    401: ApiProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ApiProblemDetails;
+    /**
+     * Unprocessable Entity
+     */
+    422: ApiProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ApiProblemDetails;
+    /**
+     * Internal Server Error
+     */
+    500: ApiProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ApiProblemDetails;
+};
+
+export type ToggleTaskStatusError = ToggleTaskStatusErrors[keyof ToggleTaskStatusErrors];
+
+export type ToggleTaskStatusResponses = {
+    /**
+     * OK
+     */
+    200: TaskResponse;
+};
+
+export type ToggleTaskStatusResponse = ToggleTaskStatusResponses[keyof ToggleTaskStatusResponses];
 
 export type GetHealthData = {
     body?: never;
