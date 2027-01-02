@@ -137,6 +137,12 @@ describe('BFF SSR security headers, CSP nonces, and Same-Origin proxy', () => {
     const signInCsp = signIn.headers.get('content-security-policy');
     expect(signInCsp).toContain('https://apis.google.com');
     expect(signInCsp).toContain('https://www.gstatic.com');
+
+    const darkRes = await fetch(`${baseUrl}/`, { headers: { Cookie: 'theme=dark' } });
+    expect(darkRes.status).toBe(200);
+    const darkHtml = await darkRes.text();
+    expect(darkHtml).toContain('<html lang="pt-BR" class="dark"');
+    expect(darkHtml).not.toContain('prefers-color-scheme: dark');
   });
 
   it('enforces Same-Origin proxy guards (401 fast-fail, 403 CSRF, 405 method, 400 traversal)', async () => {

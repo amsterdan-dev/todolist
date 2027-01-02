@@ -2,7 +2,10 @@ import { Link } from '@tanstack/react-router';
 import { LogOut, RefreshCw } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useSignOut, type AuthUser } from '@/features/auth';
-import { Button, buttonVariants } from '@/shared/components/ui/button';
+import { AppShellHeader } from '@/shared/components/layout/app-shell-header';
+import { BrandMark } from '@/shared/components/layout/brand-mark';
+import { Button } from '@/shared/components/ui/button';
+import { useRuntimeMeta } from '../providers/app-providers';
 
 export interface AuthenticatedShellProps {
   readonly user: AuthUser;
@@ -12,6 +15,7 @@ export interface AuthenticatedShellProps {
 
 export function AuthenticatedShell({ user, onSignedOut, children }: AuthenticatedShellProps) {
   const signOut = useSignOut();
+  const runtime = useRuntimeMeta();
 
   async function handleSignOut() {
     try {
@@ -22,17 +26,24 @@ export function AuthenticatedShell({ user, onSignedOut, children }: Authenticate
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50 dark:bg-slate-950">
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/90">
-        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4">
-          <Link to="/lists" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
-            <span className="text-base font-extrabold tracking-tight text-indigo-600 dark:text-indigo-400">
+    <div className="studio-grid-bg flex min-h-screen flex-col">
+      <AppShellHeader
+        appEnv={runtime.appEnv}
+        themePreference={runtime.theme}
+        brandSlot={
+          <Link
+            to="/lists"
+            className="inline-flex items-center gap-2.5 rounded-xl px-1.5 py-1 transition-opacity hover:opacity-85"
+          >
+            <BrandMark className="size-8" />
+            <span className="font-[var(--font-display)] text-lg font-extrabold tracking-tight text-[var(--ink)]">
               TodoList
             </span>
           </Link>
-
+        }
+        actionsSlot={
           <div className="flex items-center gap-3">
-            <span className="hidden text-sm font-medium text-slate-700 sm:inline dark:text-slate-300">
+            <span className="hidden text-sm font-medium text-[var(--ink-muted)] sm:inline">
               {user.name}
             </span>
             <Button
@@ -46,8 +57,8 @@ export function AuthenticatedShell({ user, onSignedOut, children }: Authenticate
               Sair
             </Button>
           </div>
-        </div>
-      </header>
+        }
+      />
       <main className="flex-1">{children}</main>
     </div>
   );
@@ -59,18 +70,21 @@ export interface ServiceUnavailableFallbackProps {
 
 export function ServiceUnavailableFallback({ onRetry }: ServiceUnavailableFallbackProps) {
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center px-6 text-center">
-      <h1 className="text-2xl font-extrabold text-slate-950 dark:text-slate-50">
-        Serviço temporariamente indisponível
-      </h1>
-      <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
-        Não foi possível carregar sua sessão neste momento. Sua conta continua conectada — tente
-        novamente em alguns segundos.
-      </p>
-      <Button type="button" className="mt-6" onClick={onRetry}>
-        <RefreshCw className="size-4" aria-hidden="true" />
-        Tentar novamente
-      </Button>
+    <main className="studio-grid-bg mx-auto flex min-h-screen max-w-md flex-col items-center justify-center px-6 text-center">
+      <div className="surface-card w-full rounded-3xl border p-8">
+        <BrandMark className="mx-auto size-11" />
+        <h1 className="mt-4 text-2xl font-extrabold tracking-tight text-[var(--ink)]">
+          Serviço temporariamente indisponível
+        </h1>
+        <p className="mt-2 text-sm text-[var(--ink-muted)]">
+          Não foi possível carregar sua sessão neste momento. Sua conta continua conectada — tente
+          novamente em alguns segundos.
+        </p>
+        <Button type="button" className="mt-6 w-full" onClick={onRetry}>
+          <RefreshCw className="size-4" aria-hidden="true" />
+          Tentar novamente
+        </Button>
+      </div>
     </main>
   );
 }

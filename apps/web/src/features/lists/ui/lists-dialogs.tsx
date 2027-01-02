@@ -1,3 +1,4 @@
+import { appToastManager } from '@/shared/components/ui/toast';
 import { useCreateList, useDeleteList, useUpdateList } from '../application/use-list-mutations';
 import type { ListSummary } from '../domain/todo-list';
 import { DeleteListDialog } from './delete-list-dialog';
@@ -29,6 +30,7 @@ export function ListsDialogs({
   async function submitCreate(values: ListFormValues) {
     try {
       await createList.mutateAsync(values);
+      appToastManager.add({ title: 'Lista criada com sucesso.', type: 'success' });
       onCloseCreate();
     } catch {
       // Displayed inside dialog
@@ -41,6 +43,7 @@ export function ListsDialogs({
     }
     try {
       await updateList.mutateAsync({ listId: editingList.id, ...values });
+      appToastManager.add({ title: 'Lista atualizada.', type: 'success' });
       onCloseEdit();
     } catch {
       // Displayed inside dialog
@@ -53,6 +56,7 @@ export function ListsDialogs({
     }
     try {
       await deleteList.mutateAsync(deletingList.id);
+      appToastManager.add({ title: 'Lista excluída.', type: 'info' });
       onCloseDelete();
     } catch {
       // Handled via deleteList state

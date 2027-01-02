@@ -154,6 +154,8 @@ describe('ListsWorkspace UI & accessibility', () => {
 
     await waitFor(() => expect(screen.getByText('Projeto Alpha')).toBeInTheDocument());
     expect(screen.getByText('1 de 3 tarefas concluídas')).toBeInTheDocument();
+    expect(screen.getByText('33%')).toBeInTheDocument();
+    expect(screen.getByText('0%')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Nova lista' }));
     await user.type(screen.getByLabelText('Título'), 'Estudos');
