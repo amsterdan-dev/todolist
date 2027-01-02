@@ -4,15 +4,17 @@ import type { ComponentProps } from 'react';
 import { cn } from '@/shared/lib/cn';
 
 export const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:pointer-events-none disabled:opacity-50',
+  'inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-semibold transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)] active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50',
   {
     variants: {
       variant: {
-        default: 'bg-indigo-600 text-white hover:bg-indigo-500',
+        default:
+          'bg-blue-600 text-white shadow-sm hover:bg-blue-700 dark:bg-blue-500 dark:text-slate-950 dark:hover:bg-blue-400',
         secondary:
-          'bg-slate-100 text-slate-900 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-100',
-        ghost: 'hover:bg-slate-100 dark:hover:bg-slate-800',
-        destructive: 'bg-rose-600 text-white hover:bg-rose-500',
+          'border border-[var(--border)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--border-strong)] hover:bg-[var(--canvas-tint)]',
+        ghost: 'text-[var(--ink)] hover:bg-[var(--canvas-tint)]',
+        destructive:
+          'bg-rose-600 text-white shadow-sm hover:bg-rose-700 dark:bg-rose-500 dark:text-white dark:hover:bg-rose-400',
       },
       size: {
         default: 'h-10 px-4 py-2',

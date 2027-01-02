@@ -1,4 +1,6 @@
 import { useEffect } from 'react';
+import * as m from 'motion/react-m';
+import { BrandMark } from '@/shared/components/layout/brand-mark';
 import { Tabs, TabsList, TabsPanel, TabsTab } from '@/shared/components/ui/tabs';
 import { useAuthGateway } from '../application/auth-gateway-context';
 import { OAuthButtons } from './oauth-buttons';
@@ -28,16 +30,19 @@ export function AuthPage({ mode, onModeChange, onAuthenticated, resolveError }: 
   }
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-md flex-col justify-center px-4 py-12">
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-800 dark:bg-slate-900">
-        <header className="mb-6 text-center">
-          <p className="text-xs font-bold tracking-widest text-indigo-600 uppercase dark:text-indigo-400">
-            TodoList
-          </p>
-          <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-950 dark:text-slate-50">
+    <main className="studio-grid-bg mx-auto flex min-h-screen w-full flex-col items-center justify-center px-4 py-12">
+      <m.section
+        initial={{ opacity: 0, y: 14 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+        className="surface-card w-full max-w-md rounded-3xl border p-7 sm:p-8"
+      >
+        <header className="mb-6 flex flex-col items-center text-center">
+          <BrandMark className="size-11" />
+          <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-[var(--ink)]">
             {mode === 'sign-in' ? 'Bem-vindo de volta' : 'Crie sua conta'}
           </h1>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+          <p className="mt-1.5 text-sm text-[var(--ink-muted)]">
             {mode === 'sign-in'
               ? 'Entre para acessar suas listas e tarefas.'
               : 'Comece a organizar suas listas em segundos.'}
@@ -60,7 +65,7 @@ export function AuthPage({ mode, onModeChange, onAuthenticated, resolveError }: 
         </Tabs>
 
         <OAuthButtons resolveError={resolveError} onSuccess={onAuthenticated} />
-      </section>
+      </m.section>
     </main>
   );
 }

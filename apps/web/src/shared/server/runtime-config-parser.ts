@@ -5,12 +5,11 @@ export type ThemePreference = 'light' | 'dark' | 'system';
 
 export interface RuntimeConfig {
   readonly appEnv: 'development' | 'staging' | 'production';
-  readonly tz: string;
+  readonly tz: string | null;
   readonly theme: ThemePreference;
   readonly firebase: FirebasePublicConfig;
 }
 
-const DEFAULT_TIMEZONE = 'UTC';
 const themeSchema = z.enum(['light', 'dark', 'system']);
 
 export function parseThemeCookie(raw: string | undefined): ThemePreference {
@@ -18,16 +17,19 @@ export function parseThemeCookie(raw: string | undefined): ThemePreference {
   return parsed.success ? parsed.data : 'system';
 }
 
-export function parseTimezoneCookie(raw: string | undefined): string {
+export function parseTimezoneCookie(raw: string | undefined): string | null {
   if (!raw) {
-    return DEFAULT_TIMEZONE;
+    return null;
   }
   const candidate = raw.trim();
+  if (candidate === '') {
+    return null;
+  }
   try {
     Intl.DateTimeFormat('en-US', { timeZone: candidate });
     return candidate;
   } catch {
-    return DEFAULT_TIMEZONE;
+    return null;
   }
 }
 

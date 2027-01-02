@@ -14,14 +14,14 @@ describe('runtime-config-parser', () => {
     expect(parseThemeCookie(undefined)).toBe('system');
   });
 
-  it('validates IANA timezones via Intl and falls back to UTC on invalid or empty values', () => {
+  it('validates IANA timezones via Intl and falls back to null on invalid or empty values', () => {
     expect(parseTimezoneCookie('America/Sao_Paulo')).toBe('America/Sao_Paulo');
     expect(parseTimezoneCookie('  Europe/Lisbon  ')).toBe('Europe/Lisbon');
-    expect(parseTimezoneCookie('')).toBe('UTC');
-    expect(parseTimezoneCookie('   ')).toBe('UTC');
-    expect(parseTimezoneCookie(undefined)).toBe('UTC');
-    expect(parseTimezoneCookie('Invalid/Zone')).toBe('UTC');
-    expect(parseTimezoneCookie('A'.repeat(65))).toBe('UTC');
+    expect(parseTimezoneCookie('')).toBeNull();
+    expect(parseTimezoneCookie('   ')).toBeNull();
+    expect(parseTimezoneCookie(undefined)).toBeNull();
+    expect(parseTimezoneCookie('Invalid/Zone')).toBeNull();
+    expect(parseTimezoneCookie('A'.repeat(65))).toBeNull();
   });
 
   it('resolves complete runtime config from env and cookies without VITE_* variables', () => {
