@@ -13,29 +13,11 @@ import { Field, FieldControl, FieldLabel } from '@/shared/components/ui/field';
 import {
   DEFAULT_ILLUSTRATION_KEY,
   DEFAULT_PALETTE_COLOR,
-  PALETTE_COLORS,
   type IllustrationKey,
   type PaletteColor,
 } from '@/shared/kernel';
 import { validateListTitle } from '../domain/list-policy';
-
-const COLOR_LABELS: Readonly<Record<PaletteColor, string>> = {
-  slate: 'Ardósia',
-  blue: 'Azul',
-  emerald: 'Esmeralda',
-  amber: 'Âmbar',
-  rose: 'Rosa',
-  violet: 'Violeta',
-};
-
-const COLOR_SWATCH: Readonly<Record<PaletteColor, string>> = {
-  slate: 'bg-slate-600',
-  blue: 'bg-blue-600',
-  emerald: 'bg-emerald-600',
-  amber: 'bg-amber-500',
-  rose: 'bg-rose-600',
-  violet: 'bg-violet-600',
-};
+import { ColorSwatchPicker, IllustrationPicker } from './list-appearance-picker';
 
 export interface ListFormValues {
   readonly title: string;
@@ -53,35 +35,6 @@ export interface ListFormDialogProps {
   readonly onSubmit: (values: ListFormValues) => Promise<void>;
 }
 
-function ColorSwatchPicker({
-  value,
-  onChange,
-}: {
-  readonly value: PaletteColor;
-  readonly onChange: (next: PaletteColor) => void;
-}) {
-  return (
-    <fieldset className="flex flex-col gap-2">
-      <legend className="text-sm font-medium text-slate-800 dark:text-slate-200">Cor</legend>
-      <div role="radiogroup" aria-label="Cor da lista" className="flex flex-wrap gap-2">
-        {PALETTE_COLORS.map((swatch) => (
-          <button
-            key={swatch}
-            type="button"
-            role="radio"
-            aria-checked={value === swatch}
-            aria-label={COLOR_LABELS[swatch]}
-            onClick={() => onChange(swatch)}
-            className={`size-8 cursor-pointer rounded-full ${COLOR_SWATCH[swatch]} ${
-              value === swatch ? 'ring-2 ring-slate-950 ring-offset-2 dark:ring-white' : ''
-            }`}
-          />
-        ))}
-      </div>
-    </fieldset>
-  );
-}
-
 export function ListFormDialog({
   open,
   onOpenChange,
@@ -93,8 +46,10 @@ export function ListFormDialog({
 }: ListFormDialogProps) {
   const [title, setTitle] = useState(initialValues?.title ?? '');
   const [color, setColor] = useState<PaletteColor>(initialValues?.color ?? DEFAULT_PALETTE_COLOR);
+  const [illustration, setIllustration] = useState<IllustrationKey>(
+    initialValues?.illustration ?? DEFAULT_ILLUSTRATION_KEY,
+  );
   const [localError, setLocalError] = useState<string | null>(null);
-  const illustration = initialValues?.illustration ?? DEFAULT_ILLUSTRATION_KEY;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -113,10 +68,10 @@ export function ListFormDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogPortal>
         <DialogBackdrop />
-        <DialogPopup>
+        <DialogPopup className="max-w-lg">
           <DialogTitle>{mode === 'create' ? 'Nova lista' : 'Editar lista'}</DialogTitle>
           <DialogDescription>
-            Escolha um título claro e uma cor vibrante para identificar sua lista.
+            Escolha um título claro, uma cor vibrante e uma ilustração 2D para sua lista.
           </DialogDescription>
           <form
             onSubmit={(e) => void handleSubmit(e)}
@@ -142,6 +97,7 @@ export function ListFormDialog({
               />
             </Field>
             <ColorSwatchPicker value={color} onChange={setColor} />
+            <IllustrationPicker value={illustration} onChange={setIllustration} />
             <div className="mt-2 flex justify-end gap-2">
               <DialogClose render={<Button type="button" variant="secondary" />}>
                 Cancelar
