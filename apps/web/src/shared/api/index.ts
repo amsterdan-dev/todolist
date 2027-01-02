@@ -1,4 +1,20 @@
 export {
+  ApiProblemError,
+  isApiProblemError,
+  normalizeHumaErrors,
+  toApiProblemError,
+  type ApiProblemErrorParams,
+} from './api-error-mapper';
+export {
+  apiClient,
+  createBrowserFetch,
+  createStatelessApiClient,
+  isomorphicApiFetch,
+  unwrapApiResult,
+  type ApiFetchOptions,
+  type ApiResultShape,
+} from './client';
+export {
   createAuthSession,
   getCurrentUser,
   getHealth,
