@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Tabs, TabsList, TabsPanel, TabsTab } from '@/shared/components/ui/tabs';
 import { useAuthGateway } from '../application/auth-gateway-context';
+import { OAuthButtons } from './oauth-buttons';
 import { SignInForm } from './sign-in-form';
 import { SignUpForm } from './sign-up-form';
 
@@ -57,6 +58,8 @@ export function AuthPage({ mode, onModeChange, onAuthenticated, resolveError }: 
             <SignUpForm resolveError={resolveError} onSuccess={onAuthenticated} />
           </TabsPanel>
         </Tabs>
+
+        <OAuthButtons resolveError={resolveError} onSuccess={onAuthenticated} />
       </section>
     </main>
   );

@@ -152,4 +152,39 @@ describe('AuthPage UI & accessibility', () => {
     );
     expect(onAuthenticated).not.toHaveBeenCalled();
   });
+
+  it('triggers Google and GitHub OAuth sign-in and displays mapped OAuth errors', async () => {
+    const user = userEvent.setup();
+    const gateway = makeGateway({
+      signInWithOAuth: vi
+        .fn()
+        .mockResolvedValueOnce(sampleUser)
+        .mockRejectedValueOnce(
+          createDomainError({ kind: 'forbidden', code: 'EMAIL_NOT_VERIFIED' }),
+        ),
+    });
+    const onAuthenticated = vi.fn();
+
+    renderWithProviders(
+      <AuthGatewayProvider gateway={gateway}>
+        <AuthPage
+          mode="sign-in"
+          onModeChange={vi.fn()}
+          onAuthenticated={onAuthenticated}
+          resolveError={() => 'Verifique seu e-mail antes de entrar.'}
+        />
+      </AuthGatewayProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Continuar com Google' }));
+    await waitFor(() => expect(onAuthenticated).toHaveBeenCalledTimes(1));
+    expect(gateway.signInWithOAuth).toHaveBeenCalledWith('google');
+
+    await user.click(screen.getByRole('button', { name: 'Continuar com GitHub' }));
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent('Verifique seu e-mail antes de entrar.'),
+    );
+    expect(gateway.signInWithOAuth).toHaveBeenCalledWith('github');
+    expect(onAuthenticated).toHaveBeenCalledTimes(1);
+  });
 });

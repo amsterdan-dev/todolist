@@ -27,6 +27,7 @@ import (
 	"github.com/amsterdan-dev/todolist/apps/api/internal/platform/db"
 	"github.com/amsterdan-dev/todolist/apps/api/internal/platform/observability"
 	"github.com/amsterdan-dev/todolist/apps/api/internal/shared/clock"
+	"github.com/amsterdan-dev/todolist/apps/api/internal/shared/domainid"
 )
 
 const (
@@ -68,7 +69,7 @@ func run(args []string) error {
 	case *migrate:
 		return runMigrate()
 	case *seed:
-		return errors.New("--seed is wired in Subetapa 3.2")
+		return runSeed()
 	default:
 		return runServer()
 	}
@@ -126,6 +127,41 @@ func runMigrate() error {
 	ctx, cancel := context.WithTimeout(context.Background(), migrateTimeout)
 	defer cancel()
 	return db.MigrateUp(ctx, directURL)
+}
+
+func runSeed() error {
+	cfg, err := config.LoadServerFromEnv(os.Getenv)
+	if err != nil {
+		return fmt.Errorf("load seed config: %w", err)
+	}
+	if err := app.ValidateSeedGuard(cfg); err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), migrateTimeout)
+	defer cancel()
+
+	pool, err := db.NewPool(ctx, cfg.DatabaseURL, cfg.DatabasePoolMaxConns)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+
+	report, err := app.RunSeed(ctx, app.SeedDeps{
+		EnsureAuthUser: func(sCtx context.Context, email, password, displayName string) (domainid.UserID, error) {
+			return authfirebase.EnsureDevSeedUser(sCtx, cfg.FirebaseProjectID, email, password, displayName)
+		},
+		UserRepo:         authpg.NewUserRepository(pool),
+		ListRepo:         listspg.NewListRepository(pool),
+		TaskRepo:         taskspg.NewTaskRepository(pool),
+		TaskCountsReader: app.NewTaskCountsAdapter(taskspg.NewTaskCountsQuery(pool)),
+		Transactor:       db.NewPostgresTransactor(pool),
+		Clock:            clock.System{},
+	})
+	if err != nil {
+		return err
+	}
+	fmt.Printf("seed completed: user=%s listsCreated=%d tasksCreated=%d\n", report.UserID, report.ListsCreated, report.TasksCreated)
+	return nil
 }
 
 func runServer() error {

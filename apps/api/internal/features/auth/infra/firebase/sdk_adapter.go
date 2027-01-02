@@ -8,6 +8,8 @@ import (
 
 	firebase "firebase.google.com/go/v4"
 	fbauth "firebase.google.com/go/v4/auth"
+
+	"github.com/amsterdan-dev/todolist/apps/api/internal/shared/domainid"
 )
 
 type sdkClientAdapter struct {
@@ -44,4 +46,39 @@ func (a *sdkClientAdapter) VerifySessionCookieAndCheckRevoked(ctx context.Contex
 
 func (a *sdkClientAdapter) RevokeRefreshTokens(ctx context.Context, uid string) error {
 	return a.client.RevokeRefreshTokens(ctx, uid)
+}
+
+// EnsureDevSeedUser idempotently gets or creates a verified development user in the Firebase Auth Emulator.
+func EnsureDevSeedUser(
+	ctx context.Context,
+	projectID, email, password, displayName string,
+) (domainid.UserID, error) {
+	if projectID == "" {
+		return domainid.UserID{}, fmt.Errorf("firebase project ID is required")
+	}
+	fbApp, err := firebase.NewApp(ctx, &firebase.Config{ProjectID: projectID})
+	if err != nil {
+		return domainid.UserID{}, fmt.Errorf("initialize firebase app: %w", err)
+	}
+	authClient, err := fbApp.Auth(ctx)
+	if err != nil {
+		return domainid.UserID{}, fmt.Errorf("initialize firebase auth client: %w", err)
+	}
+	existing, err := authClient.GetUserByEmail(ctx, email)
+	if err == nil {
+		return domainid.ParseUserID(existing.UID)
+	}
+	if !fbauth.IsUserNotFound(err) {
+		return domainid.UserID{}, fmt.Errorf("lookup seed user: %w", err)
+	}
+	params := (&fbauth.UserToCreate{}).
+		Email(email).
+		EmailVerified(true).
+		Password(password).
+		DisplayName(displayName)
+	created, err := authClient.CreateUser(ctx, params)
+	if err != nil {
+		return domainid.UserID{}, fmt.Errorf("create seed user: %w", err)
+	}
+	return domainid.ParseUserID(created.UID)
 }
