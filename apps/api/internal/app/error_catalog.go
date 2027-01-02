@@ -6,6 +6,7 @@ import (
 
 	authdomain "github.com/amsterdan-dev/todolist/apps/api/internal/features/auth/domain"
 	listsdomain "github.com/amsterdan-dev/todolist/apps/api/internal/features/lists/domain"
+	tasksdomain "github.com/amsterdan-dev/todolist/apps/api/internal/features/tasks/domain"
 	"github.com/amsterdan-dev/todolist/apps/api/internal/platform/httpapi"
 	"github.com/amsterdan-dev/todolist/apps/api/internal/shared/domainerr"
 )
@@ -16,6 +17,7 @@ func AllErrorCodes() []domainerr.Code {
 		domainerr.BaseErrorCodes(),
 		authdomain.ErrorCodes(),
 		listsdomain.ErrorCodes(),
+		tasksdomain.ErrorCodes(),
 		httpapi.EdgeErrorCodes(),
 	}
 

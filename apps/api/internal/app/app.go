@@ -18,6 +18,9 @@ import (
 	listsdomain "github.com/amsterdan-dev/todolist/apps/api/internal/features/lists/domain"
 	listshttp "github.com/amsterdan-dev/todolist/apps/api/internal/features/lists/infra/http"
 	listsuc "github.com/amsterdan-dev/todolist/apps/api/internal/features/lists/usecase"
+	tasksdomain "github.com/amsterdan-dev/todolist/apps/api/internal/features/tasks/domain"
+	taskshttp "github.com/amsterdan-dev/todolist/apps/api/internal/features/tasks/infra/http"
+	tasksuc "github.com/amsterdan-dev/todolist/apps/api/internal/features/tasks/usecase"
 	"github.com/amsterdan-dev/todolist/apps/api/internal/platform/httpapi"
 	"github.com/amsterdan-dev/todolist/apps/api/internal/platform/observability"
 	"github.com/amsterdan-dev/todolist/apps/api/internal/shared/clock"
@@ -48,6 +51,7 @@ type RouterOptions struct {
 	UserRepo         authdomain.UserRepository
 	IdentityGateway  authuc.IdentityGateway
 	ListRepo         listsdomain.ListRepository
+	TaskRepo         tasksdomain.TaskRepository
 	TaskCountsReader listsuc.TaskCountsReader
 }
 
@@ -160,7 +164,7 @@ func registerFeatureRoutes(api huma.API, opts RouterOptions, clk clock.Clock) {
 	}
 	taskCounts := opts.TaskCountsReader
 	if taskCounts == nil {
-		taskCounts = zeroTaskCountsReader{}
+		taskCounts = NewTaskCountsAdapter(nil)
 	}
 	listshttp.RegisterRoutes(authGroup, listshttp.HandlerDeps{
 		CreateList:    listsuc.NewCreateList(opts.ListRepo, txMgr, clk),
@@ -169,6 +173,16 @@ func registerFeatureRoutes(api huma.API, opts RouterOptions, clk clock.Clock) {
 		UpdateList:    listsuc.NewUpdateList(opts.ListRepo, clk),
 		ReorderLists:  listsuc.NewReorderLists(opts.ListRepo, txMgr, clk),
 		DeleteList:    listsuc.NewDeleteList(opts.ListRepo),
+	})
+
+	listOwnership := listsuc.NewCheckListOwnership(opts.ListRepo)
+	taskshttp.RegisterRoutes(authGroup, taskshttp.HandlerDeps{
+		CreateTask:       tasksuc.NewCreateTask(opts.TaskRepo, listOwnership, txMgr, clk),
+		ListTasksByList:  tasksuc.NewListTasksByList(opts.TaskRepo, listOwnership),
+		UpdateTask:       tasksuc.NewUpdateTask(opts.TaskRepo, listOwnership, clk),
+		ToggleTaskStatus: tasksuc.NewToggleTaskStatus(opts.TaskRepo, listOwnership, clk),
+		ReorderTasks:     tasksuc.NewReorderTasks(opts.TaskRepo, listOwnership, txMgr, clk),
+		DeleteTask:       tasksuc.NewDeleteTask(opts.TaskRepo, listOwnership),
 	})
 }
 

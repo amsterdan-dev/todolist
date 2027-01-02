@@ -1,6 +1,6 @@
 # TodoList Fullstack (Go 1.27 + Chi + TanStack Start)
 
-> **Status do projeto:** Etapa 2 concluída (**`aula-01-01` a `aula-02-04` concluídas**); próxima: **Etapa 3 — Subetapa 3.1 (Fatia Vertical de `Tasks` no Backend Go)**. Acompanhe o progresso em [`docs/10-progresso-das-etapas.md`](./docs/10-progresso-das-etapas.md).
+> **Status do projeto:** Etapa 3 em andamento (**`aula-01-01` a `aula-03-01` concluídas**); próxima: **Etapa 3 — Subetapa 3.2 (OAuth Social, Seed e Hardening)**. Acompanhe o progresso em [`docs/10-progresso-das-etapas.md`](./docs/10-progresso-das-etapas.md).
 
 Aplicação fullstack de gerenciamento de listas de tarefas construída com **Go 1.27 (`go-chi/chi/v5` + `Huma v2`)** no backend, **TypeScript (TanStack Start + React 19 sobre Node 26 LTS)** no frontend integrados via **OpenAPI 3.1**, autenticação com **Firebase Auth**, banco **PostgreSQL 18 (Neon)** e deploy no **Google Cloud Run** — desenhada para ser **intencionalmente simples**, pronta para **produção** e estruturada como **material base para um curso didático**.
 

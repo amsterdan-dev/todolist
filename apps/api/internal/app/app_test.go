@@ -9,7 +9,21 @@ import (
 	"testing"
 
 	"github.com/amsterdan-dev/todolist/apps/api/internal/app"
+	taskspg "github.com/amsterdan-dev/todolist/apps/api/internal/features/tasks/infra/postgres"
+	"github.com/amsterdan-dev/todolist/apps/api/internal/shared/domainid"
 )
+
+type stubCountsSource struct {
+	res map[domainid.ListID]taskspg.TaskCounts
+	err error
+}
+
+func (s stubCountsSource) CountByListIDs(
+	_ context.Context,
+	_ []domainid.ListID,
+) (map[domainid.ListID]taskspg.TaskCounts, error) {
+	return s.res, s.err
+}
 
 type stubPinger struct {
 	err error
@@ -105,4 +119,30 @@ func TestRouterHealthAndReadinessEndpoints(t *testing.T) {
 			t.Fatalf("content-type: got %q, want application/problem+json", ct)
 		}
 	})
+}
+
+func TestTaskCountsAdapter(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	id, _ := domainid.NewListID()
+
+	nilAdapter := app.NewTaskCountsAdapter(nil)
+	empty, err := nilAdapter.CountByListIDs(ctx, []domainid.ListID{id})
+	if err != nil || len(empty) != 0 {
+		t.Fatalf("expected empty map for nil source, got %+v, err=%v", empty, err)
+	}
+
+	okAdapter := app.NewTaskCountsAdapter(stubCountsSource{
+		res: map[domainid.ListID]taskspg.TaskCounts{id: {Total: 4, Completed: 2}},
+	})
+	mapped, err := okAdapter.CountByListIDs(ctx, []domainid.ListID{id})
+	if err != nil || mapped[id].Total != 4 || mapped[id].Completed != 2 {
+		t.Fatalf("unexpected mapped counts: %+v, err=%v", mapped, err)
+	}
+
+	errAdapter := app.NewTaskCountsAdapter(stubCountsSource{err: errors.New("db fail")})
+	if _, err := errAdapter.CountByListIDs(ctx, []domainid.ListID{id}); err == nil {
+		t.Fatalf("expected error propagation from counts source")
+	}
 }
